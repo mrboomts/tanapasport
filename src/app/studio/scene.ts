@@ -447,39 +447,145 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
           }),
       };
     },
-    // the career change: a stack of coins, and the cursor that came after
+    // the career change: banker's coins, then a designer's palette, brush
+    // and a wireframe on the drawing board
     career: () => {
       const root = new THREE.Group();
+      const drawn = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) => {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        paint(c.getContext("2d")!);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        return t;
+      };
+
+      /* coins, struck with a baht sign */
       const gold = std("#e8b445", 0.28, 0.9);
-      const coins = Array.from({ length: 9 }, (_, i) => {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.17, 56), gold);
+      const struck = new THREE.MeshStandardMaterial({
+        roughness: 0.34,
+        metalness: 0.75,
+        map: drawn(256, 256, (g) => {
+          g.fillStyle = "#efbf52";
+          g.fillRect(0, 0, 256, 256);
+          g.strokeStyle = g.fillStyle = "#94651a";
+          g.lineWidth = 7;
+          g.beginPath();
+          g.arc(128, 128, 104, 0, Math.PI * 2);
+          g.stroke();
+          g.font = "700 150px system-ui, sans-serif";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText("\u0e3f", 128, 136);
+        }),
+      });
+      const coins = Array.from({ length: 9 }, () => {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.16, 56), [gold, struck, gold]);
         c.castShadow = c.receiveShadow = true;
-        c.rotation.y = i;
+        c.rotation.y = Math.PI / 2 + 0.3;
         return c;
       });
-      const s = new THREE.Shape();
-      [[0, 0], [0, -3], [0.72, -2.32], [1.2, -3.42], [1.72, -3.18], [1.24, -2.12], [2.18, -2.08]].forEach(([x, y], i) =>
-        i ? s.lineTo(x, y) : s.moveTo(x, y),
+
+      /* the wireframe */
+      const board = new THREE.Group();
+      board.add(slab(2.9, 3.5, 0.12, 0.16, graphite));
+      const sheet = plate(2.72, 3.32, 0.09, new THREE.MeshBasicMaterial({
+        toneMapped: false,
+        map: drawn(544, 664, (g) => {
+          g.fillStyle = "#182247";
+          g.fillRect(0, 0, 544, 664);
+          g.strokeStyle = "#9db1ff";
+          g.lineWidth = 5;
+          const box = (x: number, y: number, w: number, h: number) => g.strokeRect(x, y, w, h);
+          const line = (x: number, y: number, w: number) => {
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + w, y);
+            g.stroke();
+          };
+          box(36, 36, 472, 52);
+          box(36, 116, 472, 210);
+          g.beginPath();
+          g.moveTo(36, 116);
+          g.lineTo(508, 326);
+          g.moveTo(508, 116);
+          g.lineTo(36, 326);
+          g.stroke();
+          [36, 200, 364].forEach((x) => {
+            box(x, 356, 144, 130);
+            line(x, 512, 144);
+            line(x, 536, 90);
+          });
+          g.fillStyle = "#ff5fd6";
+          g.fillRect(36, 572, 210, 58);
+        }),
+      }));
+      sheet.position.z = 0.064;
+      board.add(sheet);
+
+      /* the palette: a kidney with a thumb hole and six wells of paint */
+      const k = new THREE.Shape();
+      k.moveTo(-1.35, 0.1);
+      k.bezierCurveTo(-1.4, 1.05, -0.4, 1.32, 0.5, 1.12);
+      k.bezierCurveTo(1.5, 0.9, 1.75, -0.1, 1.1, -0.72);
+      k.bezierCurveTo(0.72, -1.08, 0.42, -0.62, 0.02, -0.7);
+      k.bezierCurveTo(-0.45, -0.8, -0.3, -1.2, -0.75, -1.08);
+      k.bezierCurveTo(-1.2, -0.95, -1.32, -0.5, -1.35, 0.1);
+      const hole = new THREE.Path();
+      hole.absellipse(-0.62, -0.32, 0.24, 0.18, 0, Math.PI * 2, true, 0.4);
+      k.holes.push(hole);
+      const kg = new THREE.ExtrudeGeometry(k, { depth: 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 5, curveSegments: 40 });
+      const palette = new THREE.Group();
+      const wood = new THREE.Mesh(kg, std("#c98a4b", 0.42));
+      wood.castShadow = wood.receiveShadow = true;
+      palette.add(wood);
+      const blob = new THREE.SphereGeometry(1, 28, 18);
+      ([
+        [-0.92, 0.38, "#ff4d5e"], [-0.42, 0.82, "#ffab1f"], [0.2, 0.86, "#ffe14d"],
+        [0.8, 0.62, "#3fd07c"], [1.1, 0.08, "#2fb4ff"], [0.86, -0.42, "#a05cff"],
+      ] as const).forEach(([x, y, c], i) => {
+        const m = new THREE.Mesh(blob, std(c, 0.16));
+        m.scale.set(0.23 + (i % 2) * 0.03, 0.2, 0.09);
+        m.rotation.z = i;
+        m.position.set(x, y, 0.16);
+        palette.add(m);
+      });
+
+      /* the brush, loaded with the wireframe's pink */
+      const brush = new THREE.Group();
+      const piece = (g: THREE.BufferGeometry, m: THREE.Material, y: number) => {
+        const o = new THREE.Mesh(g, m);
+        o.position.y = y;
+        o.castShadow = true;
+        brush.add(o);
+      };
+      piece(new THREE.CylinderGeometry(0.1, 0.045, 2.3, 24), std("#e9ecf6", 0.3), 0);
+      piece(new THREE.CylinderGeometry(0.115, 0.1, 0.4, 24), alu, 1.33);
+      piece(
+        new THREE.LatheGeometry([[0, 0], [0.11, 0], [0.16, 0.2], [0.12, 0.45], [0, 0.74]].map(([x, y]) => new THREE.Vector2(x, y)), 24),
+        std("#ff5fd6", 0.35),
+        1.52,
       );
-      const cg = new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 6 });
-      cg.translate(-0.9, 1.7, -0.17);
-      const cursor = new THREE.Mesh(cg, std("#f1f3fb", 0.3, 0.1));
-      cursor.castShadow = true;
-      root.add(plinth(6, 3.8, "#ffab1f"), cursor, ...coins);
+
+      root.add(plinth(7.4, 4.2, "#ffab1f"), board, palette, brush, ...coins);
       return {
         glow: "#ffab1f",
         root,
-        w: 6.2,
-        h: 5.2,
-        yaw: -0.3,
+        w: 7.6,
+        h: 5.4,
+        yaw: -0.26,
         pose: (o) => {
           coins.forEach((c, i) => {
-            const t = part(o, i * 0.06, 0.4 + i * 0.06);
-            c.position.set(-1.5 + Math.sin(i * 2.1) * 0.07, 0.09 + i * 0.172 + (1 - t) * 5, 0.2 + Math.cos(i * 1.7) * 0.06);
+            const t = part(o, i * 0.05, 0.35 + i * 0.05);
+            c.position.set(-2.45 + Math.sin(i * 2.1) * 0.06, 0.085 + i * 0.162 + (1 - t) * 5, 0.75 + Math.cos(i * 1.7) * 0.05);
           });
-          const t = part(o, 0.4, 1);
-          cursor.position.set(1.35, mix(5.5, 2.5, t), 0);
-          cursor.rotation.set(-0.1, mix(-2.6, 0.25, t), 0.08);
+          stand(board, 3.5, 0.65, -0.75, mix(-1.8, 0, part(o, 0.2, 0.8)), -0.12);
+          stand(palette, 2.3, mix(6, 1.75, part(o, 0.35, 0.95)), 0.75, -0.12, -0.2);
+          const b = part(o, 0.5, 1);
+          brush.position.set(mix(3.5, 0.1, b), mix(5, 1.42, b), 1.15);
+          brush.rotation.set(-0.14, 0, mix(-2, 0.42, b));
         },
       };
     },
