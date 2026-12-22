@@ -630,7 +630,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
           src: peaLogin,
           caption: "Authentication",
           frame: "mac",
-          note: "Producers sign in with Thailand's Digital ID or a DMMS account. Juristic persons are pushed to Digital ID, which is the route the regulator trusts.",
+          note: "Producers sign in with Thailand's Digital ID or a DMMS account. Digital ID is suggested for individuals.",
         },
         {
           src: peaSubmission,
@@ -890,15 +890,15 @@ export const projectDetails: Record<string, ProjectDetail> = {
         },
         {
           src: hmDebtorNotice,
-          caption: "Overdue debtor notices",
+          caption: "Instalment tax invoices",
           frame: "browser",
-          note: "Notices filtered by branch and date range, generated as a letter, email or both.",
+          note: "Tax invoices filtered by branch and date range, sent by letter, email or both.",
         },
         {
           src: hmCollateral,
-          caption: "Collateral record",
+          caption: "Debit/credit note (supplier return)",
           frame: "browser",
-          note: "A single collateral item tied back to its contract, with itemised charges and the running balance due.",
+          note: "Goods returned to a supplier, with the items, quantities and amount including VAT.",
         },
         {
           src: hmPayment,
