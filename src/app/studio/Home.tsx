@@ -2,8 +2,9 @@ import { useMemo, useState, type MouseEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { certRows } from "../data/certifications";
 import { images } from "../data/images";
-import { experience, hobbies, profile, skillGroups } from "../data/portfolio";
+import { experience, hobbies, organisations, profile, skillGroups } from "../data/portfolio";
 import { projectDetails, projectSlug } from "../data/projectDetails";
+import portfolioQr from "../../imports/QrCode/portfolio-qr.png";
 import { CopyMail } from "./CopyMail";
 import { entries, rooms, type Kind } from "./projects";
 import { SET_ART } from "./setArt";
@@ -21,6 +22,20 @@ const FALLBACK: Record<string, string> = {
   sas: SET_ART.sasCover,
   choobini: SET_ART.choobini,
 };
+
+/** Counted from the data itself, so they can't drift out of date. */
+const UX_SINCE = 2022;
+const figures: [string, string][] = [
+  [`${new Date().getFullYear() - UX_SINCE}+`, "years in UX/UI"],
+  [String(entries.length), "projects"],
+  [
+    String(
+      experience.filter((e) => e.role.startsWith("UX/UI")).reduce((n, e) => n + (e.companies?.length ?? 1), 0),
+    ),
+    "companies as a designer",
+  ],
+  [String(certRows.length), "certificates"],
+];
 
 /** "Mar.2025 - Present" reads better with air and a proper dash. */
 export const period = (p: string) => p.replace(/\./g, " ").replace(" - ", " – ").replace("Present", "now");
@@ -59,6 +74,28 @@ export function Home({ onOpen, onSection }: Props) {
           </div>
         </div>
         <Stage set="hero" fallback={SET_ART.pea} />
+      </section>
+
+      <section className="s-plain s-proof" aria-label="At a glance">
+        <dl>
+          {figures.map(([n, label]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{n}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <h2>My work has shipped for</h2>
+          <ul>
+            {organisations.map((o) => (
+              <li key={o.name}>
+                {o.name}
+                {o.full ? <span> ({o.full})</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <div id="work">
@@ -116,21 +153,36 @@ export function Home({ onOpen, onSection }: Props) {
       <section id="experience" className="s-plain">
         <div className="s-head">
           <h2>From credit analyst to designer</h2>
+          <p className="s-lede">{profile.experienceIntro}</p>
         </div>
         <div className="s-career">
         <ol className="s-jobs">
-          {experience.flatMap((e) =>
-            (e.companies ?? [{ name: e.company!, period: e.period! }]).map((c, i) => (
+          {experience.flatMap((e) => {
+            const jobs = (e.companies ?? [{ name: e.company!, period: e.period! }]).map((c, i, all) => (
               <li key={e.role + c.name} data-field={/UX/.test(e.role) ? "design" : "bank"}>
                 <span className="s-jobs-when">{period(c.period)}</span>
                 <div>
                   <h3>{c.name}</h3>
                   <p className="s-jobs-role">{e.role}</p>
                   {i === 0 ? <p>{e.description}</p> : null}
+                  {/* the skills belong to the role, so they close its run */}
+                  {i === all.length - 1 ? <p>{e.skills.join(", ")}</p> : null}
                 </div>
               </li>
-            )),
-          )}
+            ));
+            // the turn itself, between the bank and the first design job
+            if (e.company === "Probatus")
+              jobs.push(
+                <li key="switch" data-field="study">
+                  <span className="s-jobs-when">2021 – 2022</span>
+                  <div>
+                    <h3>The switch</h3>
+                    <p className="s-jobs-role">Google UX certificate, nights and weekends</p>
+                  </div>
+                </li>,
+              );
+            return jobs;
+          })}
         </ol>
         <Stage set="career" fallback={images.profileFace} />
         </div>
@@ -177,6 +229,10 @@ export function Home({ onOpen, onSection }: Props) {
           ))}
           <dl className="s-facts">
             <div>
+              <dt>Born</dt>
+              <dd>{profile.birthday}</dd>
+            </div>
+            <div>
               <dt>Based in</dt>
               <dd>{profile.address}</dd>
             </div>
@@ -215,6 +271,13 @@ export function Home({ onOpen, onSection }: Props) {
           <a className="s-btn s-btn--line" href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">
             Resume
           </a>
+        </div>
+        <div className="s-qr">
+          <img src={portfolioQr} alt="QR code for tanapasport.vercel.app" loading="lazy" decoding="async" />
+          <p>
+            Scan to open this portfolio on another device
+            <a href="https://tanapasport.vercel.app">tanapasport.vercel.app</a>
+          </p>
         </div>
       </footer>
     </>

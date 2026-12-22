@@ -140,6 +140,7 @@ export function CasePage({
           <a className="s-sticker" href={study.stickers.href} target="_blank" rel="noopener noreferrer">
             {study.stickers.thumb ? <img src={study.stickers.thumb} alt="" loading="lazy" /> : null}
             <span>
+              <span>{study.stickers.sub}</span>
               <strong>{study.stickers.title}</strong>
               <span>{study.stickers.blurb}</span>
               <em>
