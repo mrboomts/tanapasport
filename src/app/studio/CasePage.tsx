@@ -55,7 +55,7 @@ export function CasePage({
           <button type="button" className="s-back" onClick={onClose}>
             <ArrowLeft size={18} aria-hidden /> All work
           </button>
-          <h1>{room?.name ?? detail.title}</h1>
+          <h1>{detail.title}</h1>
           <p>{study.subtitle ?? detail.description}</p>
           {actions.length ? (
             <div className="s-row">
@@ -95,7 +95,7 @@ export function CasePage({
 
         {study.problem ? (
           <section className="s-problem">
-            <h2>What it fixed</h2>
+            <h2>The problem it solves</h2>
             <div>
               <h3>Before</h3>
               <p>{study.problem.before}</p>
@@ -120,7 +120,7 @@ export function CasePage({
 
         {study.socials?.length ? (
           <section className="s-does">
-            <h2>Follow along</h2>
+            <h2>Official socials</h2>
             <ul className="s-social">
               {study.socials.map((x) => (
                 <li key={x.platform}>
@@ -175,7 +175,7 @@ export function CasePage({
         }}
       >
         <span>Next project</span>
-        <strong>{roomOf(next.title)?.name ?? projectDetails[next.title].title}</strong>
+        <strong>{projectDetails[next.title].title}</strong>
       </a>
     </article>
   );

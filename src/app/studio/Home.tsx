@@ -101,16 +101,19 @@ export function Home({ onOpen, onSection }: Props) {
       <div id="work">
         {rooms.map((r) => {
           const slug = projectSlug(r.title);
+          const detail = projectDetails[r.title];
+          const client = detail.study?.meta.find((m) => m.label === "Client")?.value;
+          const type = entries.find((e) => e.title === r.title)?.type;
           return (
             <section key={r.title} className="s-room" data-tone={r.tone}>
               <Stage set={r.set} fallback={FALLBACK[r.set]} onOpen={() => onOpen(slug)} />
               <div className="s-room-copy">
-                <h2>{r.name}</h2>
-                <p className="s-room-client">{r.client}</p>
-                <p>{r.line}</p>
+                <h2>{detail.title}</h2>
+                <p className="s-room-client">{client ?? type}</p>
+                <p>{detail.study?.subtitle ?? detail.description}</p>
                 <div className="s-row">
                   <a className="s-btn" {...link(slug)}>
-                    {r.set === "choobini" ? "Meet Choobini" : "Read the case study"}
+                    View details
                   </a>
                   {r.set === "sas" ? (
                     <a className="s-btn s-btn--line" href="/sas" target="_blank" rel="noopener noreferrer">

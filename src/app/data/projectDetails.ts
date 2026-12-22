@@ -623,26 +623,26 @@ export const projectDetails: Record<string, ProjectDetail> = {
         before:
           "A producer who wanted to sell their own generated power back into the grid had no way to check where their paperwork stood. The only options were to call and ask, or turn up in person without knowing when their turn would come.",
         after:
-          "The booking screen shows the submission window, the status of every booking and the list of originals each step needs, so applicants can check for themselves without calling to ask.",
+          "A booking screen shows which dates are open, and a table tracks every document as it's submitted — applicants see exactly what's still missing, without calling to ask.",
       },
       screens: [
         {
           src: peaLogin,
           caption: "Authentication",
           frame: "mac",
-          note: "Two ways in: Thailand's Digital ID through the ThaID app, suggested for individuals, or an account using an email, ID card or passport number.",
+          note: "Producers sign in with Thailand's Digital ID or a DMMS account. Juristic persons are pushed to Digital ID, which is the route the regulator trusts.",
         },
         {
           src: peaSubmission,
-          caption: "Booking a day to submit originals",
+          caption: "Document submission and queue booking",
           frame: "plain",
-          note: "Step 7 of the purchase process. The applicant books a time inside the submission window, or takes a walk-in queue. Below are past bookings with their status, and the originals each step needs, with sample files.",
+          note: "Step 7 of the purchase process. The applicant picks a date inside the open window, or books a walk-in slot, and the table below tracks every document already handed in.",
         },
         {
           src: peaInspection,
           caption: "Power plant inspection",
           frame: "plain",
-          note: "Plants filtered by name, project area, last inspection date and inspection status, with the appointment date for each.",
+          note: "Officers filter 600+ plants by name, project area, last inspection date and status, then work the list from the table.",
         },
       ],
     },
@@ -713,7 +713,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
           caption: "Location state scheduling",
           frame: "browser",
           group: "Back-office CMS",
-          note: "A location can carry several states, each with its own start and end date.",
+          note: "States such as renovation or coming-soon are scheduled between a start and an end date, and stack when they overlap.",
         },
         {
           src: obNodes,
@@ -727,21 +727,21 @@ export const projectDetails: Record<string, ProjectDetail> = {
           caption: "App home",
           frame: "phone",
           group: "The app the CMS feeds",
-          note: "The app's shortcut grid: promotions, dining, rewards and the map.",
+          note: "The shortcut grid the CMS content surfaces in — promotions, dining, rewards and the map.",
         },
         {
           src: obAppMap,
           caption: "Project map",
           frame: "phone",
           group: "The app the CMS feeds",
-          note: "The One Bangkok site as a 3D map, with a building picker, a floor selector and search.",
+          note: "The whole One Bangkok site as a 3D map, with a building picker and a floor selector. Every pin here is a record placed in Log Pose.",
         },
         {
           src: obAppMapIndoor,
           caption: "Indoor wayfinding",
           frame: "phone",
           group: "The app the CMS feeds",
-          note: "Down to floor level, showing the visitor's own position.",
+          note: "Down to floor level, with the visitor's own position — the node positions set in the CMS are what put the shops where they are.",
         },
         {
           src: obAppDirectory,
@@ -788,30 +788,30 @@ export const projectDetails: Record<string, ProjectDetail> = {
         { label: "Platform", value: "Responsive website" },
       ],
       highlights: [
-        "Eight modules under one roof: CRM, Sales, Stock, Service, Spare parts, Accounting, Inspection and Master data",
-        "A customer profile with notes, vehicles, follow-ups and complaints",
+        "Nine modules under one roof — CRM, Sales, Stock, Service, Spare parts, Accounting, Inspection and Master data",
+        "A customer profile that centres on the vehicle: notes, service history and complaints in one view",
         "Vehicle stock transfers tracked between branches with a full status and cancellation trail",
-        "Spare-part receiving listed by shipment number, tax invoice and logistics company",
+        "Spare-part receiving reconciled against shipment number, tax invoice and logistics company",
         "Accounts receivable — bill placement letters — tracked from waiting to received to cancelled",
       ],
       problem: {
         before:
           "Dealership staff worked across separate tools for each job — a customer's history in one place, vehicle stock in another, spare-part deliveries and billing tracked by hand or in spreadsheets — with no shared view of where anything stood.",
         after:
-          "Dealer Vision brings CRM, stock, spare parts and accounting into one system: a customer's profile lists their vehicles and activity, every stock transfer between branches shows its status end to end, incoming parts are listed by shipment and tax invoice, ready to receive, and bill placement letters are tracked from waiting to received without leaving the module.",
+          "Dealer Vision brings CRM, stock, spare parts and accounting into one system: a customer's profile carries their full vehicle history, every stock transfer between branches shows its status end to end, incoming parts are reconciled against the shipment before they're accepted, and bill placement letters are tracked from waiting to received without leaving the module.",
       },
       screens: [
         {
           src: dvLogin,
           caption: "Sign in",
           frame: "mac",
-          note: "Google sign-in or a username, with the Dealer Vision call centre's contact details on the same screen.",
+          note: "Google SSO or a username, plus the dealership's own call-centre details on the same screen for anyone locked out.",
         },
         {
           src: dvCrm,
           caption: "Customer profile",
           frame: "browser",
-          note: "Search for a customer or create one from the same bar. The profile shows contact details, notes, vehicles and a colour-coded list of upcoming activities.",
+          note: "Search finds or creates a customer in one step; the profile that opens keeps vehicles, notes and a colour-coded activity feed together rather than behind separate tabs.",
         },
         {
           src: dvStockTransfer,
@@ -823,7 +823,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
           src: dvSparePart,
           caption: "Spare part receiving",
           frame: "browser",
-          note: "Shipments waiting to be received, each listed with its tax invoice number, logistics company, delivery date and cost, ready to select.",
+          note: "Incoming shipments are matched against tax invoice, delivery note and logistics company before they are accepted into stock.",
         },
         {
           src: dvBilling,
@@ -854,7 +854,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
     cover: hMeterCover,
     study: {
       subtitle:
-        "A credit management system for Srisawad Capital, Worldlease and ECL Auto Cash",
+        "A credit management system running hire-purchase and collateral lending for Srisawad Capital, Worldlease and ECL Auto Cash",
       meta: [
         { label: "Role", value: "UX/UI Designer" },
         { label: "Client", value: "Srisawad Capital, Worldlease, ECL Auto Cash" },
@@ -863,24 +863,24 @@ export const projectDetails: Record<string, ProjectDetail> = {
         { label: "Platform", value: "Responsive website" },
       ],
       highlights: [
-        "A dashboard of credit applications, contracts to be drawn up, payments due and debt collection",
+        "A dashboard summarising purchase requests, contracts pending sign-off and overdue debtors at a glance",
         "Branch setup covering type, address, contact and status for every location",
-        "Instalment tax invoices found by branch, date or contract, and printed in batches",
-        "Debit and credit notes for goods returned to a supplier",
-        "Instalment payments showing the grace period, waiver and a summary of fines, fees and instalments",
+        "Overdue debtor notices generated and filtered by branch, date range and payment channel",
+        "Collateral records tied to a contract, with itemised charges and running balances",
+        "Payment receipt handling grace periods, waivers and a running settlement summary",
       ],
       problem: {
         before:
-          "Running a credit company day to day means working across branch details, credit applications, instalment payments, tax invoices and supplier accounts, each with records of its own.",
+          "Running hire-purchase and collateral lending day to day meant working across disconnected records — branch details, debtor notices, collateral items and payment settlements each tracked on their own, with nothing tying a contract's full picture together.",
         after:
-          "H-Meter brings them into one system. Applications, contracts, payments, tax invoices and supplier accounts share one menu, and taking a payment shows the grace period, waiver and amounts owed on the same screen.",
+          "H-Meter ties it into one system: branches, overdue notices, collateral records and payment receipts all reference the same contract, with grace periods, waivers and running balances handled in the same screen an officer is already working in.",
       },
       screens: [
         {
           src: hmDashboard,
           caption: "Dashboard",
           frame: "mac",
-          note: "Credit applications awaiting review, approved credit waiting for a contract, payments due, debt collection by officer, and receipts against target.",
+          note: "Purchase requests, contracts awaiting signature, overdue debtors and a receipts trend chart, all on one screen.",
         },
         {
           src: hmBranch,
@@ -890,21 +890,21 @@ export const projectDetails: Record<string, ProjectDetail> = {
         },
         {
           src: hmDebtorNotice,
-          caption: "Instalment tax invoices",
+          caption: "Overdue debtor notices",
           frame: "browser",
-          note: "Invoices filtered by branch, date, contract and delivery channel (letter, email or both), then selected for printing.",
+          note: "Notices filtered by branch and date range, generated as a letter, email or both.",
         },
         {
           src: hmCollateral,
-          caption: "Debit and credit note, supplier return",
+          caption: "Collateral record",
           frame: "browser",
-          note: "Goods returned to a supplier: the original delivery, the items and quantities going back, and the amount with VAT.",
+          note: "A single collateral item tied back to its contract, with itemised charges and the running balance due.",
         },
         {
           src: hmPayment,
-          caption: "Instalment payment",
+          caption: "Payment receipt",
           frame: "browser",
-          note: "The contract's grace period, days overdue and instalments paid sit beside the amount being received, with fines and collection fees summed below.",
+          note: "Grace period, waiver and overdue detail sit next to the payment itself, so an officer clears an account without leaving the screen.",
         },
       ],
     },
@@ -943,7 +943,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
           src: amDashboard,
           caption: "System overview",
           frame: "mac",
-          note: "File types, data sources, the six-month trend, consent status and where data is stored, on one screen.",
+          note: "Everything the data protection officer needs on one screen: what file types are held, where they came from, the six-month trend, and how many consents are still outstanding.",
         },
         {
           src: amExpiry,
@@ -967,7 +967,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
           src: amDashboardDark,
           caption: "Dark theme and navigation",
           frame: "browser",
-          note: "The same dashboard in dark, with the menu open.",
+          note: "The same dashboard in dark, with the section drawer open. Both themes were drawn as one system rather than as an afterthought.",
         },
       ],
     },
