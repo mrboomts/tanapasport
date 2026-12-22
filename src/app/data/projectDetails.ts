@@ -865,8 +865,8 @@ export const projectDetails: Record<string, ProjectDetail> = {
       highlights: [
         "A dashboard summarising purchase requests, contracts pending sign-off and overdue debtors at a glance",
         "Branch setup covering type, address, contact and status for every location",
-        "Overdue debtor notices generated and filtered by branch, date range and payment channel",
-        "Collateral records tied to a contract, with itemised charges and running balances",
+        "Instalment tax invoices filtered by branch and date range, sent by letter, email or both",
+        "Debit/credit notes for goods returned to a supplier",
         "Payment receipt handling grace periods, waivers and a running settlement summary",
       ],
       problem: {
