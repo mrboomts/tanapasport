@@ -490,7 +490,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
 
       /* the wireframe */
       const board = new THREE.Group();
-      board.add(slab(2.9, 3.5, 0.12, 0.16, graphite));
+      board.add(slab(2.9, 3.5, 0.12, 0.16, alu));
       const sheet = plate(2.72, 3.32, 0.09, new THREE.MeshBasicMaterial({
         toneMapped: false,
         map: drawn(544, 664, (g) => {
@@ -534,13 +534,22 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       k.bezierCurveTo(-0.45, -0.8, -0.3, -1.2, -0.75, -1.08);
       k.bezierCurveTo(-1.2, -0.95, -1.32, -0.5, -1.35, 0.1);
       const hole = new THREE.Path();
-      hole.absellipse(-0.62, -0.32, 0.24, 0.18, 0, Math.PI * 2, true, 0.4);
+      hole.absellipse(-0.74, -0.42, 0.33, 0.25, 0, Math.PI * 2, true, 0.5);
       k.holes.push(hole);
       const kg = new THREE.ExtrudeGeometry(k, { depth: 0.1, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 5, curveSegments: 40 });
       const palette = new THREE.Group();
       const wood = new THREE.Mesh(kg, std("#c98a4b", 0.42));
       wood.castShadow = wood.receiveShadow = true;
       palette.add(wood);
+      // a dark turned rim, both faces, so the thumb hole reads as a hole
+      const rimGeo = new THREE.TorusGeometry(1, 0.13, 14, 48);
+      [-0.05, 0.15].forEach((z) => {
+        const rim = new THREE.Mesh(rimGeo, std("#6b3d17", 0.5));
+        rim.scale.set(0.31, 0.23, 0.3);
+        rim.rotation.z = 0.5;
+        rim.position.set(-0.74, -0.42, z);
+        palette.add(rim);
+      });
       const blob = new THREE.SphereGeometry(1, 28, 18);
       ([
         [-0.92, 0.38, "#ff4d5e"], [-0.42, 0.82, "#ffab1f"], [0.2, 0.86, "#ffe14d"],
