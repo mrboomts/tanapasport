@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { profile } from "../data/portfolio";
+import { CasePage } from "./CasePage";
+import { Home } from "./Home";
+import { bySlug, type Entry } from "./projects";
+import type { StudioScene } from "./scene";
+
+const NAV = [
+  ["work", "Work"],
+  ["experience", "Experience"],
+  ["certifications", "Certificates"],
+  ["about", "About"],
+  ["contact", "Contact"],
+] as const;
+
+/** Section names used by earlier versions of the site. */
+const ALIAS: Record<string, string> = { intro: "top", index: "top", profile: "about" };
+
+const hash = () => decodeURIComponent(location.hash.slice(1));
+
+/**
+ * Two views on one scroll: the home page, and a project's case study at
+ * #<slug> (the address on the printed Choobini QR). Home stays mounted
+ * while a case study is open, so Back returns to the exact spot.
+ */
+export function StudioApp() {
+  const [entry, setEntry] = useState<Entry | null>(() => bySlug(hash()));
+  const [menu, setMenu] = useState(false);
+  const [has3d, setHas3d] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<StudioScene | null>(null);
+  const homeY = useRef<number | null>(null);
+  const inside = useRef(false);
+
+  /* ---------- routing ---------- */
+  const goTo = useCallback((id: string) => {
+    const el = document.getElementById(ALIAS[id] ?? id);
+    if (el) el.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    history.scrollRestoration = "manual";
+    const sync = () => {
+      const next = bySlug(hash());
+      setEntry(next);
+      if (!next) inside.current = false;
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  useLayoutEffect(() => {
+    document.title = entry
+      ? `${entry.title} | Tanapas Suppamongkol`
+      : "Tanapas Suppamongkol | UX/UI Designer";
+    if (entry) window.scrollTo(0, 0);
+    else if (homeY.current !== null) window.scrollTo(0, homeY.current);
+    else if (hash()) goTo(hash());
+    homeY.current = entry ? homeY.current : null;
+    scene.current?.refresh();
+  }, [entry, goTo]);
+
+  const open = useCallback((slug: string) => {
+    const next = bySlug(slug);
+    if (!next) return;
+    if (!inside.current) homeY.current = window.scrollY;
+    // moving between projects replaces, so Back always means "home"
+    if (inside.current) history.replaceState(null, "", `#${slug}`);
+    else history.pushState(null, "", `#${slug}`);
+    inside.current = true;
+    setEntry(next);
+  }, []);
+
+  const close = useCallback(() => {
+    if (inside.current) history.back();
+    else {
+      history.replaceState(null, "", location.pathname);
+      setEntry(null);
+    }
+  }, []);
+
+  const section = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu(false);
+    homeY.current = null;
+    history.pushState(null, "", id === "top" ? location.pathname : `#${id}`);
+    if (entry) {
+      inside.current = false;
+      setEntry(null);
+    } else goTo(id);
+  };
+
+  /* ---------- the studio (its own chunk) ---------- */
+  useEffect(() => {
+    const probe = document.createElement("canvas");
+    if (!probe.getContext("webgl2")) return;
+    let gone = false;
+    import("./scene")
+      .then(({ createStudio }) => {
+        if (gone || !canvas.current) return;
+        scene.current = createStudio(canvas.current, {
+          reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          lite: matchMedia("(max-width: 767px), (pointer: coarse)").matches,
+        });
+        setHas3d(true);
+      })
+      .catch(() => {
+        /* the flat images stay */
+      });
+    return () => {
+      gone = true;
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu]);
+
+  return (
+    <div className="s-root" data-3d={has3d}>
+      <a className="s-skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
+        Skip to content
+      </a>
+
+      <header className="s-nav" data-menu={menu}>
+        <a className="s-nav-name" href="/" onClick={section("top")}>
+          {profile.fullName}
+        </a>
+        <button
+          type="button"
+          className="s-nav-toggle"
+          aria-expanded={menu}
+          aria-controls="s-nav-links"
+          onClick={() => setMenu((v) => !v)}
+        >
+          {menu ? "Close" : "Menu"}
+        </button>
+        <nav id="s-nav-links" className="s-nav-links" aria-label="Sections">
+          {NAV.map(([id, label]) => (
+            <a key={id} href={`#${id}`} onClick={section(id)}>
+              {label}
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      <canvas className="s-canvas" ref={canvas} aria-hidden />
+
+      <main id="main" tabIndex={-1}>
+        <div hidden={!!entry}>
+          <Home onOpen={open} onSection={section} />
+        </div>
+        {entry ? <CasePage key={entry.slug} entry={entry} onOpen={open} onClose={close} /> : null}
+      </main>
+    </div>
+  );
+}

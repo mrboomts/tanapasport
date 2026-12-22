@@ -113,7 +113,7 @@ export const experience: ExperienceEntry[] = [
   {
     role: "Relationship Officer",
     company: "Bangkok Bank (BBL)",
-    period: "Sep.2018 - Jul.2019",
+    period: "Jun.2016 - Jul.2018",
     description: "Business loan credit analysis and customer relationship development.",
     skills: ["Company analyzing","Financial analyzing","Coordinating","Risk management","Sales","E-commerce"],
   },

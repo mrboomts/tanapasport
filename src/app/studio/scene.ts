@@ -1,0 +1,688 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { SET_ART } from "./setArt";
+
+/**
+ * The studio: one transparent WebGL canvas fixed over the page's colour
+ * blocks. Every element carrying `data-set` is a mark on the floor, and
+ * the matching set of props is placed on it, so layout lives entirely in
+ * CSS and the props scroll 1:1 with the text beside them. Because the
+ * camera stays put, each set is seen from below as it arrives and from
+ * above as it leaves, which is where the depth comes from.
+ *
+ * It is a studio at night. One soft key light, and two coloured lights
+ * behind the props that take on the colour of whichever set is nearest
+ * the middle of the screen; dust hangs in them. With reduced motion the
+ * dust and the sway go, and frames are drawn only when something changes.
+ */
+
+export type StudioScene = { refresh(): void; dispose(): void };
+
+type Prop = {
+  /** the colour this set is lit in */
+  glow: string;
+  root: THREE.Group;
+  /** local footprint the props were built to fill */
+  w: number;
+  h: number;
+  /** how far below the middle of the mark the floor sits, in parts of h */
+  base?: number;
+  /** resting turn, radians */
+  yaw: number;
+  /** open: 0 as the mark enters the screen, 1 once it has arrived */
+  pose(open: number): void;
+};
+
+type Live = {
+  prop: Prop;
+  turn: THREE.Group;
+  open: number;
+  drag: number;
+  dragTo: number;
+};
+
+const HALF_H = 5; // world units from the centre of the screen to its top
+const FOV = 24;
+const DIST = HALF_H / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const PITCH = 0.3;
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => 1 - Math.pow(1 - clamp(t), 3);
+/** the part of 0..1 that falls between a and b, eased */
+const part = (t: number, a: number, b: number) => ease((t - a) / (b - a));
+
+export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite: boolean }): StudioScene {
+  const { reduced, lite } = opts;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.75 : 2));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 80);
+  camera.position.z = DIST;
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
+  pmrem.dispose();
+  scene.environment = env;
+  scene.environmentIntensity = 0.32;
+
+  const key = new THREE.DirectionalLight(0xfff1e0, 1.7);
+  key.position.set(-7, 12, 11);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 5;
+  scene.add(key);
+  const back = new THREE.DirectionalLight(0xffffff, 3.2);
+  back.position.set(9, 5, -7);
+  const side = new THREE.DirectionalLight(0xffffff, 1.5);
+  side.position.set(-11, -1, 1);
+  scene.add(back, side);
+  const lightNow = new THREE.Color("#8fa4ff");
+  const lightGoal = lightNow.clone();
+
+  /* ---------- materials ---------- */
+  const std = (color: string, roughness = 0.5, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const alu = std("#c9ced6", 0.34, 0.85);
+  const graphite = std("#1b1d22", 0.36, 0.55);
+  const black = std("#08090b", 0.25, 0.1);
+
+  /* ---------- textures ---------- */
+  const loader = new THREE.TextureLoader();
+  const cache = new Map<string, THREE.Texture>();
+  const waiting = new Map<THREE.Texture, (() => void)[]>();
+  /** An image cropped to `aspect` like object-fit: cover, kept to the top. */
+  function art(src: string, aspect: number) {
+    const id = `${src}|${aspect.toFixed(3)}`;
+    const hit = cache.get(id);
+    if (hit) return hit;
+    const t = loader.load(src, (tex) => {
+      const img = tex.image as HTMLImageElement;
+      const a = img.width / img.height;
+      if (a > aspect) {
+        tex.repeat.set(aspect / a, 1);
+        tex.offset.set((1 - aspect / a) / 2, 0);
+      } else {
+        tex.repeat.set(1, a / aspect);
+        tex.offset.set(0, 1 - a / aspect);
+      }
+      waiting.get(tex)?.forEach((f) => f());
+      waiting.delete(tex);
+      invalidate();
+    });
+    waiting.set(t, []);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    cache.set(id, t);
+    return t;
+  }
+  /**
+   * Lit screens and printed faces keep their real colours. Until the image
+   * lands the face is a dim panel: an unloaded map would draw solid black.
+   */
+  function face(src: string, aspect: number) {
+    const m = new THREE.MeshBasicMaterial({ color: "#2c3246", toneMapped: false });
+    const t = art(src, aspect);
+    const show = () => {
+      m.map = t;
+      m.color.set("#ffffff");
+      m.needsUpdate = true;
+    };
+    const queue = waiting.get(t);
+    if (queue) queue.push(show);
+    else show();
+    return m;
+  }
+
+  /* ---------- shapes ---------- */
+  function roundRect(w: number, h: number, r: number) {
+    const s = new THREE.Shape();
+    const x = w / 2;
+    const y = h / 2;
+    s.moveTo(-x + r, -y);
+    s.lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+    s.lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+    s.lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+    s.lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+    return s;
+  }
+
+  /** A rounded slab standing in the xy plane, centred, `d` thick. */
+  function slab(w: number, h: number, d: number, r: number, mat: THREE.Material) {
+    const b = Math.min(d * 0.3, 0.05);
+    const g = new THREE.ExtrudeGeometry(roundRect(w - b * 2, h - b * 2, Math.max(r - b, 0.01)), {
+      depth: d - b * 2,
+      bevelEnabled: true,
+      bevelSize: b,
+      bevelThickness: b,
+      bevelSegments: 4,
+      curveSegments: 14,
+    });
+    g.translate(0, 0, -(d - b * 2) / 2);
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+
+  /** A flat rounded face with 0..1 UVs, for images. */
+  function plate(w: number, h: number, r: number, mat: THREE.Material) {
+    const g = new THREE.ShapeGeometry(roundRect(w, h, r), 14);
+    const p = g.attributes.position;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
+    return new THREE.Mesh(g, mat);
+  }
+
+  /** Polished dark block with a line of light round its foot. */
+  function plinth(w: number, d: number, color: string, h = 0.42) {
+    const g = new THREE.Group();
+    const tint = new THREE.Color(color);
+    const top = slab(
+      w, d, h, 0.4,
+      new THREE.MeshPhysicalMaterial({
+        color: tint.clone().multiplyScalar(0.16), roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.18, envMapIntensity: 0.45,
+      }),
+    );
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = -h / 2;
+    const line = slab(w + 0.03, d + 0.03, 0.05, 0.41, new THREE.MeshBasicMaterial({ color: tint, toneMapped: false }));
+    line.castShadow = false;
+    line.rotation.x = -Math.PI / 2;
+    line.position.y = -h - 0.02;
+    g.add(top, line);
+    return g;
+  }
+
+  /* ---------- props ---------- */
+  let keysTex: THREE.CanvasTexture | null = null;
+  function keys() {
+    if (keysTex) return keysTex;
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 400;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#101216";
+    g.fillRect(0, 0, 1024, 400);
+    g.fillStyle = "#24272d";
+    const rows = [14, 14, 13, 12];
+    rows.forEach((n, r) => {
+      const w = (1024 - 16) / n;
+      for (let i = 0; i < n; i++) g.fillRect(8 + i * w + 4, 8 + r * 77 + 4, w - 8, 69);
+    });
+    [70, 70, 70, 90, 420, 90, 70, 100].reduce((x, w) => {
+      g.fillRect(x + 4, 320, w - 8, 69);
+      return x + w;
+    }, 10);
+    keysTex = new THREE.CanvasTexture(c);
+    keysTex.colorSpace = THREE.SRGBColorSpace;
+    return keysTex;
+  }
+
+  function laptop(src: string, scale = 1) {
+    const g = new THREE.Group();
+    const W = 4.2;
+    const D = 2.8;
+    const base = slab(W, D, 0.13, 0.17, alu);
+    base.rotation.x = -Math.PI / 2;
+    base.position.y = 0.065;
+    const kb = plate(W * 0.86, D * 0.44, 0.06, new THREE.MeshStandardMaterial({ map: keys(), roughness: 0.6 }));
+    kb.rotation.x = -Math.PI / 2;
+    kb.position.set(0, 0.134, -0.4);
+    kb.receiveShadow = true;
+    const pad = plate(1.4, 0.82, 0.07, std("#b7bdc6", 0.4, 0.6));
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(0, 0.134, 0.82);
+    pad.receiveShadow = true;
+
+    const hinge = new THREE.Group();
+    hinge.position.set(0, 0.13, -D / 2 + 0.06);
+    const H = 2.72;
+    const lid = slab(W, H, 0.08, 0.17, alu);
+    lid.position.set(0, H / 2, -0.02);
+    const bezel = plate(W - 0.08, H - 0.08, 0.14, black);
+    bezel.position.set(0, H / 2, 0.022);
+    const screen = plate(W - 0.24, H - 0.28, 0.05, face(src, (W - 0.24) / (H - 0.28)));
+    screen.position.set(0, H / 2 + 0.02, 0.026);
+    hinge.add(lid, bezel, screen);
+    g.add(base, kb, pad, hinge);
+    g.scale.setScalar(scale);
+    return {
+      g,
+      /** 0 shut, 1 open just past upright */
+      lid: (t: number) => (hinge.rotation.x = mix(Math.PI / 2 - 0.02, -0.24, t)),
+    };
+  }
+
+  function phone(src: string, scale = 1) {
+    const g = new THREE.Group();
+    const W = 1.2;
+    const H = 2.52;
+    g.add(slab(W, H, 0.14, 0.2, graphite));
+    const bezel = plate(W - 0.03, H - 0.03, 0.19, black);
+    bezel.position.z = 0.071;
+    const screen = plate(W - 0.1, H - 0.1, 0.16, face(src, (W - 0.1) / (H - 0.1)));
+    screen.position.z = 0.075;
+    const bump = slab(0.46, 0.5, 0.06, 0.12, graphite);
+    bump.position.set(0.28, 0.92, -0.09);
+    g.add(bezel, screen, bump);
+    g.scale.setScalar(scale);
+    return g;
+  }
+
+  /** A printed block: box, card, standee — whatever has art on the front. */
+  function block(w: number, h: number, d: number, r: number, src: string, edge: string, back?: string) {
+    const g = new THREE.Group();
+    g.add(slab(w, h, d, r, std(edge, 0.6)));
+    const inset = Math.min(d * 0.6, 0.1);
+    const f = plate(w - inset, h - inset, Math.max(r - inset / 2, 0.01), face(src, w / h));
+    f.position.z = d / 2 + 0.003;
+    g.add(f);
+    if (back) {
+      const b = plate(w - inset, h - inset, Math.max(r - inset / 2, 0.01), face(back, w / h));
+      b.position.z = -d / 2 - 0.003;
+      b.rotation.y = Math.PI;
+      g.add(b);
+    }
+    return g;
+  }
+
+  const card = (src: string, s = 1) => {
+    const g = block(1.4, 2.1, 0.045, 0.1, src, "#d8b25e", SET_ART.sasCover);
+    g.scale.setScalar(s);
+    return g;
+  };
+
+  function stand(g: THREE.Object3D, h: number, x: number, z: number, yaw = 0, lean = -0.12) {
+    g.position.set(x, (h / 2) * Math.cos(lean) + 0.02, z);
+    g.rotation.set(lean, yaw, 0, "YXZ");
+    return g;
+  }
+
+  /* ---------- the sets ---------- */
+  const laptopSet = (src: string, floor: string): Prop => {
+    const root = new THREE.Group();
+    const l = laptop(src, 1.18);
+    l.g.position.set(0, 0, 0.35);
+    root.add(plinth(6.2, 4.6, floor), l.g);
+    return { glow: floor, root, w: 6.6, h: 5, yaw: -0.42, pose: (o) => l.lid(part(o, 0.05, 0.95)) };
+  };
+
+  const builders: Record<string, (el: HTMLElement) => Prop> = {
+    hero: () => {
+      const root = new THREE.Group();
+      const l = laptop(SET_ART.pea, 1.05);
+      l.g.position.set(-0.7, 0, -0.35);
+      l.g.rotation.y = 0.14;
+      const p = phone(SET_ART.obMap, 0.98);
+      const box = block(1.75, 1.75, 0.5, 0.14, SET_ART.choobini, "#f3dcae");
+      const cards = [SET_ART.cards[4], SET_ART.cards[1], SET_ART.cards[0]].map((c) => card(c, 0.82));
+      root.add(plinth(9.6, 5, "#8fa4ff"), l.g, p, box, ...cards);
+      return {
+        glow: "#8fa4ff",
+        root,
+        w: 10,
+        h: 5.6,
+        base: 0.2,
+        yaw: -0.3,
+        pose: (o) => {
+          l.lid(part(o, 0, 0.8));
+          const a = part(o, 0.15, 0.8);
+          stand(p, 2.47, mix(4.6, 2.35, a), 1.15, -0.28);
+          const b = part(o, 0.3, 0.9);
+          stand(box, 1.75, mix(-6, -3.75, b), 0.95, mix(-1.6, 0.42, b), 0);
+          cards.forEach((c, i) => {
+            const t = part(o, 0.35 + i * 0.08, 1);
+            stand(c, 1.72, mix(5.5, 3.1 + i * 0.52, t), -0.75 + i * 0.28, -0.34, -0.16);
+          });
+        },
+      };
+    },
+    pea: () => laptopSet(SET_ART.pea, "#ff5fd6"),
+    amarin: () => {
+      const root = new THREE.Group();
+      const light = laptop(SET_ART.amarin, 0.98);
+      const dark = laptop(SET_ART.amarinDark, 0.98);
+      light.g.position.set(-1.35, 0, 0.75);
+      light.g.rotation.y = 0.3;
+      dark.g.position.set(2.1, 0, -0.85);
+      dark.g.rotation.y = -0.12;
+      root.add(plinth(8.2, 5.2, "#8d74ff"), light.g, dark.g);
+      return {
+        glow: "#8d74ff",
+        root,
+        w: 8.4,
+        h: 5.2,
+        yaw: -0.24,
+        pose: (o) => {
+          light.lid(part(o, 0, 0.8));
+          dark.lid(part(o, 0.25, 1));
+        },
+      };
+    },
+    logpose: () => {
+      const root = new THREE.Group();
+      const l = laptop(SET_ART.obCms, 1.02);
+      l.g.position.set(-1.15, 0, -0.1);
+      l.g.rotation.y = 0.2;
+      const a = phone(SET_ART.obMap, 1.12);
+      const b = phone(SET_ART.obHome, 1.12);
+      root.add(plinth(8, 5, "#ffab1f"), l.g, a, b);
+      return {
+        glow: "#ffab1f",
+        root,
+        w: 8.2,
+        h: 5.2,
+        yaw: -0.3,
+        pose: (o) => {
+          l.lid(part(o, 0, 0.8));
+          stand(a, 2.82, mix(4.4, 1.75, part(o, 0.15, 0.85)), 1.25, -0.12);
+          stand(b, 2.82, mix(6, 3.1, part(o, 0.3, 1)), 0.35, -0.3);
+        },
+      };
+    },
+    dealer: () => laptopSet(SET_ART.dealer, "#2fb4ff"),
+    hmeter: () => laptopSet(SET_ART.hmeter, "#8fa4ff"),
+    sas: () => {
+      const root = new THREE.Group();
+      const cards = SET_ART.cards.map((c) => card(c, 1.25));
+      root.add(plinth(7.6, 4.4, "#a05cff"), ...cards);
+      return {
+        glow: "#a05cff",
+        root,
+        w: 7.8,
+        h: 5.2,
+        yaw: 0,
+        // a stack that fans into a hand
+        pose: (o) => {
+          const t = part(o, 0.1, 1);
+          cards.forEach((c, i) => {
+            const k = i - (cards.length - 1) / 2;
+            const a = -k * 0.17 * t;
+            c.position.set(k * 1.12 * t, 1.78 - Math.abs(k) * 0.08 * t, 0.2 + i * 0.09 - Math.abs(k) * 0.12 * t);
+            c.rotation.set(-0.16, mix(Math.PI * 0.75, -k * 0.1, t), a, "YXZ");
+          });
+        },
+      };
+    },
+    choobini: () => {
+      const root = new THREE.Group();
+      const box = block(3.5, 3.5, 1.15, 0.24, SET_ART.choobini, "#e9c68a", SET_ART.choobini);
+      const strip = block(2.7, 1.03, 0.2, 0.1, SET_ART.choobiniBanner, "#e9c68a");
+      root.add(plinth(7, 4.6, "#ffc268"), box, strip);
+      return {
+        glow: "#ffc268",
+        root,
+        w: 7.2,
+        h: 5.2,
+        yaw: -0.2,
+        pose: (o) => {
+          const t = part(o, 0, 1);
+          stand(box, 3.5, -0.9, -0.5, mix(-2.4, 0.16, t), 0);
+          stand(strip, 1.03, mix(5.5, 1.95, part(o, 0.3, 1)), 1.7, -0.22, -0.1);
+        },
+      };
+    },
+    // certificates, framed
+    certs: () => {
+      const root = new THREE.Group();
+      const frames = SET_ART.certs.map((c) => block(2.5, 1.86, 0.14, 0.06, c, "#2a2d36"));
+      root.add(plinth(11.4, 3.2, "#8fa4ff"), ...frames);
+      return {
+        glow: "#8fa4ff",
+        root,
+        w: 11.6,
+        h: 4,
+        base: 0.16,
+        yaw: 0,
+        pose: (o) =>
+          frames.forEach((f, i) => {
+            const t = part(o, i * 0.12, 0.6 + i * 0.13);
+            stand(f, 1.86, (i - 1.5) * 2.75, i % 2 ? -0.2 : 0.35, mix(-1.5, (1.5 - i) * 0.09, t), -0.14);
+          }),
+      };
+    },
+    // the career change: a stack of coins, and the cursor that came after
+    career: () => {
+      const root = new THREE.Group();
+      const gold = std("#e8b445", 0.28, 0.9);
+      const coins = Array.from({ length: 9 }, (_, i) => {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.17, 56), gold);
+        c.castShadow = c.receiveShadow = true;
+        c.rotation.y = i;
+        return c;
+      });
+      const s = new THREE.Shape();
+      [[0, 0], [0, -3], [0.72, -2.32], [1.2, -3.42], [1.72, -3.18], [1.24, -2.12], [2.18, -2.08]].forEach(([x, y], i) =>
+        i ? s.lineTo(x, y) : s.moveTo(x, y),
+      );
+      const cg = new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 6 });
+      cg.translate(-0.9, 1.7, -0.17);
+      const cursor = new THREE.Mesh(cg, std("#f1f3fb", 0.3, 0.1));
+      cursor.castShadow = true;
+      root.add(plinth(6, 3.8, "#ffab1f"), cursor, ...coins);
+      return {
+        glow: "#ffab1f",
+        root,
+        w: 6.2,
+        h: 5.2,
+        yaw: -0.3,
+        pose: (o) => {
+          coins.forEach((c, i) => {
+            const t = part(o, i * 0.06, 0.4 + i * 0.06);
+            c.position.set(-1.5 + Math.sin(i * 2.1) * 0.07, 0.09 + i * 0.172 + (1 - t) * 5, 0.2 + Math.cos(i * 1.7) * 0.06);
+          });
+          const t = part(o, 0.4, 1);
+          cursor.position.set(1.35, mix(5.5, 2.5, t), 0);
+          cursor.rotation.set(-0.1, mix(-2.6, 0.25, t), 0.08);
+        },
+      };
+    },
+    // every other project: its cover, printed on a board
+    cover: (el) => {
+      const root = new THREE.Group();
+      const board = block(4.6, 3.45, 0.3, 0.16, el.dataset.src!, "#ffffff");
+      root.add(plinth(6, 3.6, "#8fa4ff"), board);
+      return {
+        glow: "#8fa4ff",
+        root,
+        w: 6.4,
+        h: 4.8,
+        yaw: -0.36,
+        pose: (o) => stand(board, 3.45, 0, 0, mix(-0.9, 0, part(o, 0, 1)), -0.06),
+      };
+    },
+  };
+
+  const live = new Map<string, Live>();
+  const idOf = (el: HTMLElement) => `${el.dataset.set}|${el.dataset.src ?? ""}`;
+  function summon(el: HTMLElement) {
+    const id = idOf(el);
+    let l = live.get(id);
+    if (!l) {
+      const prop = (builders[el.dataset.set!] ?? builders.cover)(el);
+      const turn = new THREE.Group();
+      turn.add(prop.root);
+      scene.add(turn);
+      l = { prop, turn, open: reduced ? 1 : 0, drag: 0, dragTo: 0 };
+      live.set(id, l);
+    }
+    return l;
+  }
+
+  /* ---------- dust in the light ---------- */
+  const N = reduced ? 0 : lite ? 90 : 240;
+  const dustPos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    dustPos[i * 3] = (Math.random() - 0.5) * 24;
+    dustPos[i * 3 + 1] = (Math.random() - 0.5) * 13;
+    dustPos[i * 3 + 2] = -6 + Math.random() * 12;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+  const dot = document.createElement("canvas");
+  dot.width = dot.height = 32;
+  const dg = dot.getContext("2d")!;
+  const grad = dg.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, "#fff");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  dg.fillStyle = grad;
+  dg.fillRect(0, 0, 32, 32);
+  const dustMat = new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(dot), size: 0.13, transparent: true, opacity: 0.75, depthWrite: false,
+  });
+  scene.add(new THREE.Points(dustGeo, dustMat));
+  let lastScroll = window.scrollY;
+
+  /* ---------- frames ---------- */
+  let W = 1;
+  let H = 1;
+  let raf = 0;
+  let last = 0;
+  let dead = false;
+  let clock = 0;
+  let odd = false;
+
+  function resize() {
+    W = canvas.clientWidth || 1;
+    H = canvas.clientHeight || 1;
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    const half = HALF_H * Math.max(W / H, 1) + 3;
+    const cam = key.shadow.camera;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = HALF_H + 5;
+    cam.bottom = -HALF_H - 5;
+    cam.near = 1;
+    cam.far = 45;
+    cam.updateProjectionMatrix();
+    invalidate();
+  }
+
+  function invalidate() {
+    if (!raf && !dead) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
+
+  function frame(now: number) {
+    raf = 0;
+    // phones draw every other frame: the sway is slow enough not to show it
+    if (lite && !reduced && (odd = !odd)) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    // generous cap: on a slow device the props must still arrive on time
+    const dt = Math.min(0.3, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    clock += dt;
+    let moving = !reduced;
+    let nearest = Infinity;
+    const shown = new Set<Live>();
+    const unit = (HALF_H * 2) / H; // world units per CSS pixel
+
+    document.querySelectorAll<HTMLElement>("[data-set]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.bottom < -H * 0.35 || r.top > H * 1.35) return;
+      const l = summon(el);
+      shown.add(l);
+
+      // a little inside the mark: perspective swells the near edge
+      const s = Math.min(r.width / l.prop.w, r.height / l.prop.h) * 0.9 * unit;
+      const cy = r.top + r.height / 2;
+      l.turn.position.set((r.left + r.width / 2 - W / 2) * unit, (H / 2 - cy) * unit - l.prop.h * (l.prop.base ?? 0.34) * s, 0);
+      l.turn.scale.setScalar(s);
+
+      const off = Math.abs(cy / H - 0.5);
+      if (off < nearest) {
+        nearest = off;
+        lightGoal.set(l.prop.glow);
+      }
+
+      // how far it has come in, and how far through the screen it is
+      const goal = reduced ? 1 : clamp((1.02 - cy / H) / 0.28);
+      const travel = reduced ? 0 : cy / H - 0.5;
+      // opened once, it stays open: scrolling back should not undo the work
+      l.open += (Math.max(goal, l.open) - l.open) * (reduced ? 1 : 1 - Math.exp(-dt * 3.2));
+      l.drag += (l.dragTo - l.drag) * (1 - Math.exp(-dt * 10));
+      if (goal - l.open > 0.002 || Math.abs(l.dragTo - l.drag) > 0.001) moving = true;
+      l.turn.rotation.set(PITCH, l.prop.yaw + travel * 0.55 + l.drag + (reduced ? 0 : Math.sin(clock * 0.5) * 0.05), 0);
+      l.prop.pose(l.open);
+    });
+
+    lightNow.lerp(lightGoal, reduced ? 1 : 1 - Math.exp(-dt * 4));
+    back.color.copy(lightNow);
+    side.color.copy(lightNow);
+    dustMat.color.copy(lightNow).lerp(new THREE.Color("#fff"), 0.35);
+    const dy = (window.scrollY - lastScroll) * unit;
+    lastScroll = window.scrollY;
+    for (let i = 0; i < N; i++) {
+      // near dust rides with the page, far dust lags: depth on scroll
+      const z = dustPos[i * 3 + 2];
+      let y = dustPos[i * 3 + 1] + dy * (0.35 + (z + 6) * 0.05) + dt * 0.12;
+      if (y > 7) y = -7 + ((y - 7) % 14);
+      else if (y < -7) y = 7 - ((-7 - y) % 14);
+      dustPos[i * 3 + 1] = y;
+      dustPos[i * 3] += Math.sin(clock * 0.3 + i) * dt * 0.05;
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+
+    live.forEach((l) => (l.turn.visible = shown.has(l)));
+    renderer.render(scene, camera);
+    if (moving) raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- turning a set by hand ---------- */
+  let held: { l: Live; x: number; id: number } | null = null;
+  const onDown = (e: PointerEvent) => {
+    const el = (e.target as HTMLElement).closest?.<HTMLElement>("[data-set]");
+    if (!el || e.button !== 0) return;
+    held = { l: summon(el), x: e.clientX, id: e.pointerId };
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!held || e.pointerId !== held.id) return;
+    held.l.dragTo += (e.clientX - held.x) * 0.009;
+    held.x = e.clientX;
+    invalidate();
+  };
+  const onUp = () => (held = null);
+
+  window.addEventListener("scroll", invalidate, { passive: true });
+  document.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  // fonts and images settling move the marks without a scroll or resize
+  const bodyRo = new ResizeObserver(invalidate);
+  bodyRo.observe(document.body);
+  resize();
+
+  return {
+    refresh: invalidate,
+    dispose() {
+      dead = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      bodyRo.disconnect();
+      window.removeEventListener("scroll", invalidate);
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      cache.forEach((t) => t.dispose());
+      env.dispose();
+      renderer.dispose();
+    },
+  };
+}
