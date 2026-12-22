@@ -258,8 +258,10 @@ p { text-wrap: pretty; }
 .s-shots h2 { margin-bottom: 1.75rem; }
 .s-shots > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2.5rem, 5vw, 4.5rem) clamp(1.5rem, 3vw, 3rem); align-items: start; }
 .s-shot:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-.s-shot a { display: block; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgb(0 0 0 / 0.8); max-height: 46rem; cursor: zoom-in; }
-.s-shot img { width: 100%; }
+/* always the whole image: tall ones get narrower, never cropped */
+.s-shot a { display: block; width: fit-content; max-width: 100%; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgb(0 0 0 / 0.8); cursor: zoom-in; }
+.s-shot img { width: auto; height: auto; max-width: 100%; max-height: max(46rem, 88svh); }
+.s-shot:only-child a { margin-inline: auto; }
 .s-shot figcaption { margin-top: 1rem; max-width: 40rem; }
 .s-shot figcaption p { color: var(--soft); margin-top: 0.2rem; }
 .s-shots[data-phones="true"] > div { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }

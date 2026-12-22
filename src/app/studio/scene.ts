@@ -321,7 +321,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       l.g.rotation.y = 0.14;
       const p = phone(SET_ART.obMap, 0.98);
       const box = block(1.75, 1.75, 0.5, 0.14, SET_ART.choobini, "#f3dcae");
-      const cards = [SET_ART.cards[4], SET_ART.cards[1], SET_ART.cards[0]].map((c) => card(c, 0.82));
+      const cards = [SET_ART.cards[5], SET_ART.cards[3], SET_ART.cards[0]].map((c) => card(c, 0.82));
       root.add(plinth(9.6, 5, "#8fa4ff"), l.g, p, box, ...cards);
       return {
         glow: "#8fa4ff",
@@ -403,8 +403,8 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
           const t = part(o, 0.1, 1);
           cards.forEach((c, i) => {
             const k = i - (cards.length - 1) / 2;
-            const a = -k * 0.17 * t;
-            c.position.set(k * 1.12 * t, 1.78 - Math.abs(k) * 0.08 * t, 0.2 + i * 0.09 - Math.abs(k) * 0.12 * t);
+            const a = -k * 0.14 * t;
+            c.position.set(k * 1.02 * t, 1.78 - Math.abs(k) * 0.08 * t, 0.2 + i * 0.09 - Math.abs(k) * 0.12 * t);
             c.rotation.set(-0.16, mix(Math.PI * 0.75, -k * 0.1, t), a, "YXZ");
           });
         },
@@ -486,15 +486,26 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     // every other project: its cover, printed on a board
     cover: (el) => {
       const root = new THREE.Group();
-      const board = block(4.6, 3.45, 0.3, 0.16, el.dataset.src!, "#ffffff");
-      root.add(plinth(6, 3.6, "#8fa4ff"), board);
+      root.add(plinth(6, 3.6, "#8fa4ff"));
+      // the board takes the artwork's own proportions, so nothing is cut
+      const board = new THREE.Group();
+      let h = 3.45;
+      root.add(board);
+      const img = new Image();
+      img.onload = () => {
+        const a = img.width / img.height;
+        h = Math.min(3.6, 5 / a);
+        board.add(block(h * a, h, 0.3, 0.16, img.src, "#ffffff"));
+        invalidate();
+      };
+      img.src = el.dataset.src!;
       return {
         glow: "#8fa4ff",
         root,
         w: 6.4,
         h: 4.8,
         yaw: -0.36,
-        pose: (o) => stand(board, 3.45, 0, 0, mix(-0.9, 0, part(o, 0, 1)), -0.06),
+        pose: (o) => stand(board, h, 0, 0, mix(-0.9, 0, part(o, 0, 1)), -0.06),
       };
     },
   };
