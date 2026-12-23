@@ -1,9 +1,8 @@
 import { useMemo, useState, type MouseEvent } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { certRows } from "../data/certifications";
 import { images } from "../data/images";
 import { experience, hobbies, organisations, profile, skillGroups } from "../data/portfolio";
-import { projectDetails, projectSlug } from "../data/projectDetails";
 import portfolioQr from "../../imports/QrCode/portfolio-qr.png";
 import { CopyMail } from "./CopyMail";
 import { entries, rooms, type Entry } from "./projects";
@@ -68,15 +67,10 @@ export function Home({ onOpen, onSection, onShape }: Props) {
             <h1>{profile.fullName}</h1>
           </div>
           <div className="s-hero-side">
+            <p>
+              {profile.role} — {profile.address}
+            </p>
             <p>“{profile.nickname}” · Choose a shape to explore</p>
-            <div className="s-row">
-              <a className="s-btn" href="#work" onClick={onSection("work")}>
-                See the work
-              </a>
-              <a className="s-btn s-btn--line" href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">
-                Resume
-              </a>
-            </div>
           </div>
         </div>
         <nav className="s-shapes" aria-label="Sections, as shapes">
@@ -123,14 +117,17 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         <h2>From reading balance sheets to reading people</h2>
         <ol>
           <li>
+            <strong>Banker</strong>
             <span>2018 — 2021</span>
             Credit analyst &amp; relationship manager
           </li>
           <li>
+            <strong>Self-learning</strong>
             <span>2021 — 2022</span>
             Google UX certificate, nights and weekends
           </li>
           <li>
+            <strong>UX/UI Designer</strong>
             <span>2022 — now</span>
             Designing products full time
           </li>
@@ -167,29 +164,29 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         </div>
       </section>
 
-      <div id="work">
+      <section id="work" className="s-plain s-work-head">
+        <div className="s-head">
+          <h2>Selected work</h2>
+          <p className="s-lede">
+            An index of what I have designed. Open any line for prototypes, design systems and case studies.
+          </p>
+        </div>
+      </section>
+
+      <div>
         {rooms.map((r) => {
-          const slug = projectSlug(r.title);
-          const detail = projectDetails[r.title];
-          const client = detail.study?.meta.find((m) => m.label === "Client")?.value;
-          const type = entries.find((e) => e.title === r.title)?.type;
+          const e = entries.find((x) => x.title === r.title)!;
           return (
             <section key={r.title} className="s-room" data-tone={r.tone}>
-              <Stage set={r.set} fallback={FALLBACK[r.set]} onOpen={() => onOpen(slug)} />
+              <Stage set={r.set} fallback={FALLBACK[r.set]} onOpen={() => onOpen(e.slug)} />
               <div className="s-room-copy">
-                <h2>{detail.title}</h2>
-                <p className="s-room-client">{client ?? type}</p>
-                <p>{detail.study?.subtitle ?? detail.description}</p>
-                <div className="s-row">
-                  <a className="s-btn" {...link(slug)}>
-                    View details
+                <h3>
+                  <a {...link(e.slug)}>
+                    {e.title} <ArrowUpRight aria-hidden />
                   </a>
-                  {r.set === "sas" ? (
-                    <a className="s-btn s-btn--line" href="/sas" target="_blank" rel="noopener noreferrer">
-                      Play the game
-                    </a>
-                  ) : null}
-                </div>
+                </h3>
+                <p className="s-room-client">{e.type}</p>
+                <p>{e.period}</p>
               </div>
             </section>
           );
@@ -198,7 +195,6 @@ export function Home({ onOpen, onSection, onShape }: Props) {
 
       <section id="projects" className="s-plain">
         <div className="s-head">
-          <h2>Selected work</h2>
           <div className="s-filters" role="group" aria-label="Show">
             {TABS.map((t, i) => (
               <button key={t.label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)}>
@@ -206,23 +202,27 @@ export function Home({ onOpen, onSection, onShape }: Props) {
               </button>
             ))}
           </div>
-          <p className="s-lede">
-            An index of what I have designed. Open any line for prototypes, design systems and case studies.
-          </p>
         </div>
-        <ul className="s-index">
-          {shown.map((e) => (
-            <li key={e.title}>
-              <a {...link(e.slug)}>
-                <img src={images.projects[e.title]} alt="" loading="lazy" decoding="async" />
-                <span className="s-index-name">{e.title}</span>
-                <span className="s-index-type">{e.type}</span>
-                <span className="s-index-at">{e.company ?? e.group}</span>
-                <span className="s-index-when">{e.period}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        {[...new Set(shown.map((e) => e.group))].map((g) => (
+          <div key={g} className="s-index-group">
+            <h3>{g}</h3>
+            <ul className="s-index">
+              {shown
+                .filter((e) => e.group === g)
+                .map((e) => (
+                  <li key={e.title}>
+                    <a {...link(e.slug)}>
+                      <img src={images.projects[e.title]} alt="" loading="lazy" decoding="async" />
+                      <span className="s-index-name">{e.title}</span>
+                      <span className="s-index-type">{e.type}</span>
+                      <span className="s-index-at">{e.company}</span>
+                      <span className="s-index-when">{e.period}</span>
+                    </a>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       <section id="certifications" className="s-plain">
@@ -285,6 +285,26 @@ export function Home({ onOpen, onSection, onShape }: Props) {
               <dt>Languages</dt>
               <dd>{profile.languages.map((l) => `${l.name} (${l.level})`).join(" / ")}</dd>
             </div>
+            <div>
+              <dt>Mail</dt>
+              <dd>
+                <a href={`mailto:${profile.email}`}>{profile.email}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>Phone</dt>
+              <dd>
+                <a href={`tel:${profile.phone}`}>{profile.phone}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>LinkedIn</dt>
+              <dd>
+                <a href={profile.linkedin.url} target="_blank" rel="noopener noreferrer">
+                  {profile.linkedin.label}
+                </a>
+              </dd>
+            </div>
           </dl>
           <h3>What I can do</h3>
           <p>Tools and methods I reach for, grouped so you can scan them.</p>
@@ -298,7 +318,18 @@ export function Home({ onOpen, onSection, onShape }: Props) {
           </dl>
           <h3>Off-hours</h3>
           <p>What I read, watch, cook, play and wonder about.</p>
-          <p className="s-hobbies">{hobbies.map((h) => h.name).join(", ")}</p>
+          <ul className="s-hobbies">
+            {hobbies.map((h) => (
+              <li key={h.name}>
+                {images.hobbies[h.name] ? (
+                  <img src={images.hobbies[h.name]} alt="" loading="lazy" decoding="async" />
+                ) : (
+                  <i aria-hidden>{h.emoji}</i>
+                )}
+                {h.name}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -310,6 +341,9 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         </a>
         <div className="s-row">
           <CopyMail />
+        </div>
+        <p className="s-else">Elsewhere</p>
+        <div className="s-row">
           <a className="s-btn s-btn--line" href={`tel:${profile.phone}`}>
             {profile.phone}
           </a>
@@ -327,6 +361,12 @@ export function Home({ onOpen, onSection, onShape }: Props) {
             <a href="https://tanapasport.vercel.app">tanapasport.vercel.app</a>
           </p>
         </div>
+        <a className="s-totop" href="#top" onClick={onSection("top")}>
+          <ArrowLeft size={18} aria-hidden /> Back to menu
+        </a>
+        <p className="s-fine">
+          © {new Date().getFullYear()} {profile.fullName} — {profile.role}
+        </p>
       </footer>
     </>
   );

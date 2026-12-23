@@ -201,7 +201,7 @@ export function StudioApp() {
         <div hidden={!!entry}>
           <Home onOpen={open} onSection={section} onShape={shape} />
         </div>
-        {entry ? <CasePage key={entry.slug} entry={entry} onOpen={open} onClose={close} /> : null}
+        {entry ? <CasePage key={entry.slug} entry={entry} onClose={close} /> : null}
       </main>
     </div>
   );

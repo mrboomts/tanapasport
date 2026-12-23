@@ -1,8 +1,7 @@
-import type { MouseEvent } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { SOCIAL_BRAND } from "../components/socialBrand";
 import { buildStudy, orderedActions, projectDetails, type Screenshot } from "../data/projectDetails";
-import { entries, roomOf, type Entry } from "./projects";
+import { roomOf, type Entry } from "./projects";
 import { Stage } from "./Stage";
 
 function Screen({ shot }: { shot: Screenshot }) {
@@ -23,18 +22,15 @@ function Screen({ shot }: { shot: Screenshot }) {
 
 export function CasePage({
   entry,
-  onOpen,
   onClose,
 }: {
   entry: Entry;
-  onOpen: (slug: string) => void;
   onClose: () => void;
 }) {
   const detail = projectDetails[entry.title];
   const study = buildStudy(entry.title, detail);
   const room = roomOf(entry.title);
   const actions = orderedActions(detail.actions);
-  const next = entries[(entries.indexOf(entry) + 1) % entries.length];
   const set = room?.set ?? (entry.title === "H-Meter" ? "hmeter" : "cover");
   const poster = study.layout === "poster";
 
@@ -51,11 +47,11 @@ export function CasePage({
       <header className="s-room s-case-top" data-tone={room?.tone ?? "mist"}>
         <Stage set={set} src={set === "cover" ? detail.cover : undefined} fallback={detail.cover} />
         <div className="s-room-copy">
-          <button type="button" className="s-back" onClick={onClose}>
-            <ArrowLeft size={18} aria-hidden /> All work
+          <button type="button" className="s-back" aria-label="Back" onClick={onClose}>
+            <ArrowLeft size={18} aria-hidden /> {poster ? "Project" : "Case study"}
           </button>
           <h1>{detail.title}</h1>
-          <p>{study.subtitle ?? detail.description}</p>
+          {study.subtitle ? <p>{study.subtitle}</p> : null}
           {actions.length ? (
             <div className="s-row">
               {actions.map((a, i) => (
@@ -84,28 +80,14 @@ export function CasePage({
           ))}
         </dl>
 
-        {study.subtitle || detail.note || detail.noteRed ? (
+        {(
           <div className="s-prose">
-            <h2>Overview</h2>
-            {study.subtitle ? <p>{detail.description}</p> : null}
+            {poster ? null : <h2>Overview</h2>}
+            <p>{detail.description}</p>
             {detail.note ? <p>{detail.note}</p> : null}
-            {detail.noteRed ? <p className="s-warn">{detail.noteRed.replace(/^\*\s*/, "")}</p> : null}
+            {detail.noteRed ? <p className="s-warn">{detail.noteRed}</p> : null}
           </div>
-        ) : null}
-
-        {study.problem ? (
-          <section className="s-problem">
-            <h2>The problem it solves</h2>
-            <div>
-              <h3>Before</h3>
-              <p>{study.problem.before}</p>
-            </div>
-            <div>
-              <h3>After</h3>
-              <p>{study.problem.after}</p>
-            </div>
-          </section>
-        ) : null}
+        )}
 
         {study.highlights?.length ? (
           <section className="s-does">
@@ -150,6 +132,20 @@ export function CasePage({
           </a>
         ) : null}
 
+        {study.problem ? (
+          <section className="s-problem">
+            <h2>The problem it solves</h2>
+            <div>
+              <h3>Before</h3>
+              <p>{study.problem.before}</p>
+            </div>
+            <div>
+              <h3>After</h3>
+              <p>{study.problem.after}</p>
+            </div>
+          </section>
+        ) : null}
+
         {!poster
           ? runs.map((run, i) => (
               <section key={i} className="s-shots" data-phones={run.shots.every((s) => s.frame === "phone")}>
@@ -163,20 +159,6 @@ export function CasePage({
             ))
           : null}
       </div>
-
-      <a
-        className="s-next"
-        data-tone={roomOf(next.title)?.tone ?? "mist"}
-        href={`#${next.slug}`}
-        onClick={(e: MouseEvent) => {
-          if (e.metaKey || e.ctrlKey) return;
-          e.preventDefault();
-          onOpen(next.slug);
-        }}
-      >
-        <span>Next project</span>
-        <strong>{projectDetails[next.title].title}</strong>
-      </a>
     </article>
   );
 }
