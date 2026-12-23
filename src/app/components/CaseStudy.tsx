@@ -9,7 +9,7 @@ import { SOCIAL_BRAND } from "./socialBrand";
  * captures are raw UI and need a window drawn round them, and the app
  * captures want a handset.
  */
-function Framed({ src, caption, frame }: { src: string; caption: string; frame: Screenshot["frame"] }) {
+export function Framed({ src, caption, frame }: { src: string; caption: string; frame: Screenshot["frame"] }) {
   const img = <img src={src} alt={caption} loading="lazy" decoding="async" />;
 
   if (frame === "mac") {

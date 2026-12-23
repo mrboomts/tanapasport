@@ -4,7 +4,7 @@ import { certRows } from "../data/certifications";
 
 /** Some issuer marks are single-colour and need a guaranteed backdrop:
  *  lightCard = black artwork, darkCard = white artwork. */
-function logoBackdrop(logo: NonNullable<(typeof certRows)[number]["logo"]>) {
+export function logoBackdrop(logo: NonNullable<(typeof certRows)[number]["logo"]>) {
   if (logo.lightCard) return "#ffffff";
   if (logo.darkCard) return "#14121f";
   if (logo.whiteCard) return "rgba(255,255,255,0.06)";

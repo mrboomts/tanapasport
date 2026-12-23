@@ -1,36 +1,23 @@
-import { useState } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { Framed } from "../components/CaseStudy";
 import { SOCIAL_BRAND } from "../components/socialBrand";
 import { buildStudy, orderedActions, projectDetails, type Screenshot } from "../data/projectDetails";
 import { roomOf, type Entry } from "./projects";
 import { Rise, RiseFigure } from "./motion";
 import { Stage } from "./Stage";
 
-function Screen({ shot }: { shot: Screenshot }) {
-  // a capture taller than its frame travels up and down inside it, so all of
-  // it is seen; anything that already fits is simply shown whole
-  const [pans, setPans] = useState(false);
-  const frame = shot.frame === "phone" ? 19.5 / 9 : 10 / 16;
+/** A screen beside its caption, sides alternating, in the site's own device frames. */
+function Screen({ shot, index }: { shot: Screenshot; index: number }) {
   return (
-    <RiseFigure className="s-shot" data-frame={shot.frame} data-pans={pans}>
-      <a href={shot.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full image: ${shot.caption || "project artwork"}`}>
-        <img
-          src={shot.src}
-          alt={shot.caption}
-          loading="lazy"
-          decoding="async"
-          onLoad={(e) => {
-            const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-            setPans(!!shot.frame && shot.frame !== "plain" && h / w > frame * 1.04);
-          }}
-        />
-      </a>
-      {shot.caption ? (
-        <figcaption>
-          <h3>{shot.caption}</h3>
-          {shot.note ? <p>{shot.note}</p> : null}
-        </figcaption>
-      ) : null}
+    <RiseFigure className="s-shot" data-side={index % 2 === 0 ? "left" : "right"} data-frame={shot.frame}>
+      <div>
+        <Framed src={shot.src} caption={shot.caption} frame={shot.frame} />
+      </div>
+      <figcaption>
+        <span className="s-num">{String(index + 1).padStart(2, "0")}</span>
+        <h3>{shot.caption}</h3>
+        {shot.note ? <p>{shot.note}</p> : null}
+      </figcaption>
     </RiseFigure>
   );
 }
@@ -49,39 +36,20 @@ export function CasePage({
   const set = room?.set ?? (entry.title === "H-Meter" ? "hmeter" : "cover");
   const poster = study.layout === "poster";
 
-  // screens arrive in runs; a new `group` starts a new titled run
-  const runs: { title?: string; shots: Screenshot[] }[] = [];
-  study.screens.forEach((s) => {
-    const lastRun = runs[runs.length - 1];
-    if (!lastRun || (s.group && s.group !== lastRun.title)) runs.push({ title: s.group, shots: [s] });
-    else lastRun.shots.push(s);
-  });
+  const pair = study.layout === "pair";
+  const [hero, ...rest] = pair ? [undefined, ...study.screens] : study.screens;
 
   return (
     <article className="s-case">
       <header className="s-room s-case-top" data-tone={room?.tone ?? "mist"}>
         <Stage set={set} src={set === "cover" ? detail.cover : undefined} fallback={detail.cover} />
         <Rise className="s-room-copy">
-          <button type="button" className="s-back" aria-label="Back" onClick={onClose}>
-            <ArrowLeft size={18} aria-hidden /> {poster ? "Project" : "Case study"}
+          <button type="button" className="s-back" aria-label="Back to projects" onClick={onClose}>
+            <ArrowLeft size={18} aria-hidden /> Projects
           </button>
+          <p className="s-kicker">{poster ? "Project" : "Case study"}</p>
           <h1>{detail.title}</h1>
           {study.subtitle ? <p>{study.subtitle}</p> : null}
-          {actions.length ? (
-            <div className="s-row">
-              {actions.map((a, i) => (
-                <a
-                  key={a.label}
-                  className={i === 0 ? "s-btn" : "s-btn s-btn--line"}
-                  href={a.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {a.label}
-                </a>
-              ))}
-            </div>
-          ) : null}
         </Rise>
       </header>
 
@@ -94,6 +62,23 @@ export function CasePage({
             </div>
           ))}
         </dl>
+
+        {hero ? (
+          <Rise className="s-shot-hero" data-frame={hero.frame}>
+            <Framed src={hero.src} caption={hero.caption} frame={hero.frame} />
+          </Rise>
+        ) : null}
+
+        {pair ? (
+          <div className="s-pair">
+            {study.screens.map((s) => (
+              <figure key={s.src}>
+                <Framed src={s.src} caption={s.caption} frame={s.frame} />
+                {s.caption ? <figcaption>{s.caption}</figcaption> : null}
+              </figure>
+            ))}
+          </div>
+        ) : null}
 
         {(
           <Rise className="s-prose">
@@ -161,18 +146,33 @@ export function CasePage({
           </section>
         ) : null}
 
-        {!poster
-          ? runs.map((run, i) => (
-              <section key={i} className="s-shots" data-phones={run.shots.every((s) => s.frame === "phone")}>
-                {run.title ? <h2>{run.title}</h2> : null}
-                <div>
-                  {run.shots.map((s) => (
-                    <Screen key={s.src} shot={s} />
-                  ))}
-                </div>
-              </section>
-            ))
-          : null}
+        {!pair && !poster && rest.length ? (
+          <section className="s-shots">
+            {rest.map((shot, i) => (
+              <div key={shot.src}>
+                {shot.group && shot.group !== rest[i - 1]?.group ? <h2>{shot.group}</h2> : null}
+                <Screen shot={shot} index={i} />
+              </div>
+            ))}
+          </section>
+        ) : null}
+
+        {actions.length ? <div className="s-row s-end">
+          {actions.map((a, i) => (
+            <a
+              key={a.label}
+              className={i === 0 ? "s-btn" : "s-btn s-btn--line"}
+              href={a.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {a.label}
+            </a>
+          ))}
+        </div> : null}
+        <button type="button" className="s-btn s-btn--line s-close" onClick={onClose}>
+          Close
+        </button>
       </div>
     </article>
   );

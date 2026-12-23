@@ -197,9 +197,9 @@ export function StudioApp() {
           {menu ? "Close" : "Menu"}
         </button>
         <nav id="s-nav-links" className="s-nav-links" aria-label="Sections">
-          {NAV.map(([id, label, solid]) => (
+          {NAV.map(([id, label, solid], i) => (
             <a key={id} href={`#${id}`} onClick={shape(id, solid)}>
-              {label}
+              <small>0{i + 1}</small> {label}
             </a>
           ))}
         </nav>

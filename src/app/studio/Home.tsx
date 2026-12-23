@@ -10,6 +10,7 @@ import { SET_ART } from "./setArt";
 import { SolidIcon } from "../hub/SolidIcon";
 import { sound } from "../hub/sound";
 import { AnimatePresence, motion } from "motion/react";
+import { logoBackdrop } from "../grand/GrandCredentials";
 import { GrandJourney } from "../grand/GrandJourney";
 import { CountUp, Rise, RiseLi } from "./motion";
 import { Stage } from "./Stage";
@@ -47,6 +48,13 @@ const figures: [number, string, string?][] = [
   [certRows.length, "Certifications"],
 ];
 
+/** The section's number, as in the menu. */
+const Num = ({ n }: { n: number }) => (
+  <span className="s-num" aria-hidden>
+    0{n}
+  </span>
+);
+
 export function Home({ onOpen, onSection, onShape }: Props) {
   const [tab, setTab] = useState(0);
   const shown = useMemo(() => entries.filter((e) => TABS[tab].kinds.includes(e.kind)), [tab]);
@@ -72,12 +80,14 @@ export function Home({ onOpen, onSection, onShape }: Props) {
           <p className="s-alias">“{profile.nickname}” · Choose a shape to explore</p>
         </div>
         <nav className="s-shapes" aria-label="Sections, as shapes">
-          {NAV.map(([id, label, solid]) => (
+          {NAV.map(([id, label, solid], i) => (
             <a key={id} href={`#${id}`} onClick={onShape(id, solid)} onMouseEnter={() => sound.hover(solid)}>
               <span data-solid={solid} aria-hidden>
                 <SolidIcon solid={solid} />
               </span>
-              {label}
+              <b>
+                <small>0{i + 1}</small> {label}
+              </b>
             </a>
           ))}
         </nav>
@@ -86,19 +96,14 @@ export function Home({ onOpen, onSection, onShape }: Props) {
 
       <section id="intro" className="s-plain s-proof">
         <Rise className="s-hello">
-          <h2>Hello, I’m {profile.nickname}</h2>
-          <p>{profile.intro}</p>
+          <h2>
+            <Num n={1} /> Hello, I’m {profile.nickname}
+          </h2>
+          <div className="s-intro">
+            <img src={images.profileFace} alt={profile.fullName} />
+            <p>{profile.intro}</p>
+          </div>
         </Rise>
-        <dl>
-          {figures.map(([n, label, suffix], i) => (
-            <Rise key={label} i={i}>
-              <dt>{label}</dt>
-              <dd>
-                <CountUp to={n} suffix={suffix} />
-              </dd>
-            </Rise>
-          ))}
-        </dl>
         <div className="s-orgs">
           <h3>Organisations my work has shipped for</h3>
           <ul className="s-sr">
@@ -119,6 +124,16 @@ export function Home({ onOpen, onSection, onShape }: Props) {
             </div>
           </div>
         </div>
+        <dl>
+          {figures.map(([n, label, suffix], i) => (
+            <Rise key={label} i={i}>
+              <dt>{label}</dt>
+              <dd>
+                <CountUp to={n} suffix={suffix} />
+              </dd>
+            </Rise>
+          ))}
+        </dl>
       </section>
 
       <Rise className="s-plain s-switch">
@@ -127,29 +142,31 @@ export function Home({ onOpen, onSection, onShape }: Props) {
 
       <section id="experience" className="s-plain">
         <Rise className="s-head">
-          <h2>Experience</h2>
+          <h2>
+            <Num n={2} /> Experience
+          </h2>
           <p className="s-lede">{profile.experienceIntro}</p>
           <a className="s-btn s-btn--line" href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">
-            View my resume
+            View my resume <ArrowUpRight size={16} aria-hidden />
           </a>
         </Rise>
         <div className="s-career">
         <ol className="s-jobs">
-          {experience.flatMap((e) => {
-            const jobs = (e.companies ?? [{ name: e.company!, period: e.period! }]).map((c, i, all) => (
-              <RiseLi key={e.role + c.name} data-field={/UX/.test(e.role) ? "design" : "bank"}>
-                <span className="s-jobs-when">{c.period}</span>
-                <div>
-                  <h3>{c.name}</h3>
-                  <p className="s-jobs-role">{e.role}</p>
-                  {i === 0 ? <p>{e.description}</p> : null}
-                  {/* the skills belong to the role, so they close its run */}
-                  {i === all.length - 1 ? <p>{e.skills.join(", ")}</p> : null}
-                </div>
-              </RiseLi>
-            ));
-            return jobs;
-          })}
+          {experience.map((e) => (
+            <RiseLi key={e.role + (e.company ?? "")} data-field={/UX/.test(e.role) ? "design" : "bank"}>
+              <h3>{e.role}</h3>
+              <ul>
+                {(e.companies ?? [{ name: e.company!, period: e.period! }]).map((c) => (
+                  <li key={c.name}>
+                    <span>{c.name}</span>
+                    <span className="s-jobs-when">{c.period}</span>
+                  </li>
+                ))}
+              </ul>
+              <p>{e.description}</p>
+              <p>{e.skills.join(" / ")}</p>
+            </RiseLi>
+          ))}
         </ol>
         <Stage set="career" fallback={images.profileFace} />
         </div>
@@ -157,7 +174,9 @@ export function Home({ onOpen, onSection, onShape }: Props) {
 
       <section id="work" className="s-plain s-work-head">
         <Rise className="s-head">
-          <h2>Selected work</h2>
+          <h2>
+            <Num n={3} /> Selected work
+          </h2>
           <p className="s-lede">
             An index of what I have designed. Open any line for prototypes, design systems and case studies.
           </p>
@@ -206,27 +225,35 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         {[...new Set(shown.map((e) => e.group))].map((g) => (
           <div key={g} className="s-index-group">
             <h3>{g}</h3>
-            <ul className="s-index">
-              {shown
-                .filter((e) => e.group === g)
-                .map((e) => (
-                  <motion.li
-                    key={e.title}
-                    initial={{ opacity: 0, x: -12 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5, delay: Math.min(shown.indexOf(e) * 0.035, 0.4), ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <a {...link(e.slug)}>
-                      <img src={images.projects[e.title]} alt="" loading="lazy" decoding="async" />
-                      <span className="s-index-name">{e.title}</span>
-                      <span className="s-index-type">{e.type}</span>
-                      <span className="s-index-at">{e.company}</span>
-                      <span className="s-index-when">{e.period}</span>
-                    </a>
-                  </motion.li>
-                ))}
-            </ul>
+            {[...new Set(shown.filter((e) => e.group === g).map((e) => e.company))].map((co) => (
+              <div key={co ?? g} className="s-index-co">
+                {co ? <h4>{co}</h4> : null}
+                <ul className="s-index">
+                  {shown
+                    .filter((e) => e.group === g && e.company === co)
+                    .map((e) => (
+                      <motion.li
+                        key={e.title}
+                        initial={{ opacity: 0, x: -12 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.5, delay: Math.min(shown.indexOf(e) * 0.035, 0.4), ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        <a {...link(e.slug)}>
+                          <span className="s-num" aria-hidden>
+                            {String(shown.indexOf(e) + 1).padStart(2, "0")}
+                          </span>
+                          <span className="s-index-name">{e.title}</span>
+                          <span className="s-index-type">{e.type}</span>
+                          <span className="s-index-when">{e.period}</span>
+                          <img src={images.projects[e.title]} alt="" loading="lazy" decoding="async" />
+                          <ArrowUpRight size={20} aria-hidden />
+                        </a>
+                      </motion.li>
+                    ))}
+                </ul>
+              </div>
+            ))}
           </div>
         ))}
           </motion.div>
@@ -235,7 +262,9 @@ export function Home({ onOpen, onSection, onShape }: Props) {
 
       <section id="certifications" className="s-plain">
         <Rise className="s-head">
-          <h2>Certifications</h2>
+          <h2>
+            <Num n={4} /> Certifications
+          </h2>
           <p className="s-lede">
             UX/UI design, front-end development and digital marketing programmes — each one verifiable at source.
           </p>
@@ -244,6 +273,11 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         <ul className="s-certs">
           {certRows.map((c, i) => (
               <RiseLi key={c.title} i={i}>
+                {c.logo ? (
+                  <span className="s-cert-mark" style={{ background: logoBackdrop(c.logo) }}>
+                    <img src={c.logo.src} alt={c.issuer} loading="lazy" decoding="async" />
+                  </span>
+                ) : null}
                 <h3>{c.title}</h3>
                 <p>
                   {c.issuer} / {c.issued.replace("Issued: ", "")}
@@ -270,7 +304,9 @@ export function Home({ onOpen, onSection, onShape }: Props) {
           <img src={images.aboutPhoto} alt="Boom sitting in a garden, smiling" loading="lazy" decoding="async" />
         </Rise>
         <Rise i={1}>
-          <h2>Profile</h2>
+          <h2>
+            <Num n={5} /> Profile
+          </h2>
           {profile.about.split("\n\n").map((p) => (
             <p key={p.slice(0, 20)}>{p}</p>
           ))}
@@ -297,8 +333,9 @@ export function Home({ onOpen, onSection, onShape }: Props) {
             </div>
             <div>
               <dt>Mail</dt>
-              <dd>
+              <dd className="s-mailrow">
                 <a href={`mailto:${profile.email}`}>{profile.email}</a>
+                <CopyMail />
               </dd>
             </div>
             <div>
@@ -324,7 +361,13 @@ export function Home({ onOpen, onSection, onShape }: Props) {
             {skillGroups.map((g) => (
               <div key={g.label}>
                 <dt>{g.label}</dt>
-                <dd>{g.items.join(", ")}</dd>
+                <dd>
+                  <ul className="s-skills">
+                    {g.items.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </dd>
               </div>
             ))}
           </dl>
@@ -360,11 +403,11 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         </div>
         <p className="s-else">Elsewhere</p>
         <div className="s-row">
-          <a className="s-btn s-btn--line" href={`tel:${profile.phone}`}>
-            {profile.phone}
-          </a>
           <a className="s-btn s-btn--line" href={profile.linkedin.url} target="_blank" rel="noopener noreferrer">
             LinkedIn
+          </a>
+          <a className="s-btn s-btn--line" href={`tel:${profile.phone}`}>
+            {profile.phone}
           </a>
           <a className="s-btn s-btn--line" href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">
             Resume
@@ -374,7 +417,7 @@ export function Home({ onOpen, onSection, onShape }: Props) {
           <img src={portfolioQr} alt="QR code for tanapasport.vercel.app" loading="lazy" decoding="async" />
           <p>
             This site
-            <a href="https://tanapasport.vercel.app">tanapasport.vercel.app</a>
+            <a href="https://tanapasport.vercel.app" target="_blank" rel="noopener noreferrer">tanapasport.vercel.app</a>
           </p>
         </Rise>
         <a className="s-totop" href="#top" onClick={onSection("top")}>
