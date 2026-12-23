@@ -645,3 +645,6 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
    finger on a set must not flash it */
 @supports (height: 100lvh) { .s-canvas { height: 100lvh; } }
 .s-stage, .s-shapes a { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+
+/* tablets: one column would stretch the profile photo across the whole screen */
+@media (min-width: 600px) and (max-width: 900px) { .s-about > :first-child img { max-width: 17rem; } }
