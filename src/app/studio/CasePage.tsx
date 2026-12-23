@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { SOCIAL_BRAND } from "../components/socialBrand";
 import { buildStudy, orderedActions, projectDetails, type Screenshot } from "../data/projectDetails";
@@ -6,10 +7,23 @@ import { Rise, RiseFigure } from "./motion";
 import { Stage } from "./Stage";
 
 function Screen({ shot }: { shot: Screenshot }) {
+  // a capture taller than its frame travels up and down inside it, so all of
+  // it is seen; anything that already fits is simply shown whole
+  const [pans, setPans] = useState(false);
+  const frame = shot.frame === "phone" ? 19.5 / 9 : 10 / 16;
   return (
-    <RiseFigure className="s-shot" data-frame={shot.frame}>
+    <RiseFigure className="s-shot" data-frame={shot.frame} data-pans={pans}>
       <a href={shot.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full image: ${shot.caption || "project artwork"}`}>
-        <img src={shot.src} alt={shot.caption} loading="lazy" decoding="async" />
+        <img
+          src={shot.src}
+          alt={shot.caption}
+          loading="lazy"
+          decoding="async"
+          onLoad={(e) => {
+            const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+            setPans(!!shot.frame && shot.frame !== "plain" && h / w > frame * 1.04);
+          }}
+        />
       </a>
       {shot.caption ? (
         <figcaption>
