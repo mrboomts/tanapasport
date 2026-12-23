@@ -913,8 +913,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       shown.add(l);
 
       // a little inside the mark: perspective swells the near edge
-      // the opening set leaves Metatron room; the six rooms sit 10% smaller
-      const fit = el.closest("#top") ? 0.72 : el.closest(".s-rooms") ? 0.81 : 0.9;
+      // the opening set leaves Metatron room; the six rooms sit 10% smaller,
+      // and 10% again on a tablet held upright
+      const fit = el.closest("#top") ? 0.72 : el.closest(".s-rooms") ? (H > W && W >= 600 && W <= 900 ? 0.73 : 0.81) : 0.9;
       const s = Math.min(r.width / l.prop.w, r.height / l.prop.h) * fit * unit;
       const cy = r.top + r.height / 2;
       l.turn.position.set((r.left + r.width / 2 - W / 2) * unit, (H / 2 - cy) * unit - l.prop.h * (l.prop.base ?? 0.34) * s, 0);
