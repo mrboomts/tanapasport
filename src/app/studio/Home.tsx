@@ -183,7 +183,7 @@ export function Home({ onOpen, onSection, onShape }: Props) {
         </Rise>
       </section>
 
-      <div>
+      <div className="s-rooms">
         {rooms.map((r) => {
           const e = entries.find((x) => x.title === r.title)!;
           return (

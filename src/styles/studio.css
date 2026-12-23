@@ -585,3 +585,26 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
   .s-shapes b { display: grid; justify-items: center; gap: 0.2rem; }
   .s-shapes small { margin: 0; font-size: 0.6875rem; }
 }
+
+/* the six rooms: two to a row when there is width for it, else one, as before */
+@media (min-width: 901px) {
+  .s-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vh, 3rem) 0; padding-inline: calc(var(--pad) * 0.5); }
+  .s-rooms > .s-room, .s-rooms > .s-room:nth-child(even) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.5rem;
+    min-height: 0;
+    padding: 1rem calc(var(--pad) * 0.5) 2rem;
+    /* the light has to die out inside its own cell, or the seam shows */
+    background: radial-gradient(ellipse 50% 46% at 50% 44%, color-mix(in oklab, var(--glow) 50%, transparent), color-mix(in oklab, var(--glow) 16%, transparent) 55%, transparent 100%);
+  }
+  .s-rooms > .s-room > .s-stage, .s-rooms > .s-room:nth-child(even) > .s-stage { order: 0; height: auto; aspect-ratio: 1.3; max-height: 66svh; width: 100%; margin: 0; }
+  .s-rooms .s-room-copy { gap: 0.6rem; max-width: none; margin-top: clamp(1.5rem, 3.4vw, 3.25rem); }
+  .s-rooms .s-room h3 { font-size: clamp(1.6rem, 2.5vw, 2.6rem); }
+  .s-rooms .s-room-client { margin-top: 0; }
+}
+.s-nav-links a { white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 960px) {
+  .s-nav-links a { padding-inline: 0.45rem; font-size: 0.875rem; }
+  .s-nav .h-sound-wrap { margin-left: 0.75rem; }
+}
