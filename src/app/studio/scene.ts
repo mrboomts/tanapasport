@@ -93,7 +93,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   const side = new THREE.DirectionalLight(0xffffff, 1.5);
   side.position.set(-11, -1, 1);
   scene.add(back, side);
-  const lightNow = new THREE.Color("#8fa4ff");
+  const lightNow = new THREE.Color("#e9c877");
   const lightGoal = lightNow.clone();
 
   /* ---------- materials ---------- */
@@ -332,9 +332,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       const p = phone(SET_ART.obMap, 0.98);
       const box = block(1.75, 1.75, 0.5, 0.14, SET_ART.choobini, "#f3dcae");
       const cards = [SET_ART.cards[5], SET_ART.cards[3], SET_ART.cards[0]].map((c) => card(c, 0.82));
-      root.add(plinth(9.6, 5, "#8fa4ff"), l.g, p, box, ...cards);
+      root.add(plinth(9.6, 5, "#f0ab3c"), l.g, p, box, ...cards);
       return {
-        glow: "#8fa4ff",
+        glow: "#e9c877",
         root,
         w: 10,
         h: 5.6,
@@ -397,7 +397,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       };
     },
     dealer: () => laptopSet(SET_ART.dealer, "#2fb4ff"),
-    hmeter: () => laptopSet(SET_ART.hmeter, "#8fa4ff"),
+    hmeter: () => laptopSet(SET_ART.hmeter, "#f0ab3c"),
     sas: () => {
       const root = new THREE.Group();
       const cards = SET_ART.cards.map((c) => card(c, 1.25));
@@ -442,9 +442,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     certs: () => {
       const root = new THREE.Group();
       const frames = SET_ART.certs.map((c) => block(2.5, 1.86, 0.14, 0.06, c, "#2a2d36"));
-      root.add(plinth(11.4, 3.2, "#8fa4ff"), ...frames);
+      root.add(plinth(11.4, 3.2, "#f0ab3c"), ...frames);
       return {
-        glow: "#8fa4ff",
+        glow: "#e9c877",
         root,
         w: 11.6,
         h: 4,
@@ -611,7 +611,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     // every other project: its cover, printed on a board
     cover: (el) => {
       const root = new THREE.Group();
-      root.add(plinth(6, 3.6, "#8fa4ff"));
+      root.add(plinth(6, 3.6, "#f0ab3c"));
       // the board takes the artwork's own proportions, so nothing is cut
       const board = new THREE.Group();
       let h = 3.45;
@@ -625,7 +625,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       };
       img.src = el.dataset.src!;
       return {
-        glow: "#8fa4ff",
+        glow: "#e9c877",
         root,
         w: 6.4,
         h: 4.8,
