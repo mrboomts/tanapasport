@@ -2,7 +2,6 @@ import type { MouseEvent } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { SOCIAL_BRAND } from "../components/socialBrand";
 import { buildStudy, orderedActions, projectDetails, type Screenshot } from "../data/projectDetails";
-import { period } from "./Home";
 import { entries, roomOf, type Entry } from "./projects";
 import { Stage } from "./Stage";
 
@@ -80,13 +79,14 @@ export function CasePage({
           {study.meta.map((m) => (
             <div key={m.label}>
               <dt>{m.label}</dt>
-              <dd>{m.label === "Period" ? period(m.value) : m.value}</dd>
+              <dd>{m.value}</dd>
             </div>
           ))}
         </dl>
 
         {study.subtitle || detail.note || detail.noteRed ? (
           <div className="s-prose">
+            <h2>Overview</h2>
             {study.subtitle ? <p>{detail.description}</p> : null}
             {detail.note ? <p>{detail.note}</p> : null}
             {detail.noteRed ? <p className="s-warn">{detail.noteRed.replace(/^\*\s*/, "")}</p> : null}

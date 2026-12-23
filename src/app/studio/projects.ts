@@ -3,7 +3,7 @@ import { projectDetails, projectSlug } from "../data/projectDetails";
 
 export type Kind = "Work" | "Personal" | "Internship" | "Study";
 
-export type Entry = Project & { kind: Kind; company?: string; slug: string };
+export type Entry = Project & { kind: Kind; company?: string; group: string; slug: string };
 
 const KIND: Record<string, Kind> = {
   "Work projects": "Work",
@@ -16,7 +16,7 @@ const KIND: Record<string, Kind> = {
 export const entries: Entry[] = projectGroups
   .flatMap((g) => {
     const kind = KIND[g.label];
-    const of = (company?: string) => (p: Project) => ({ ...p, kind, company, slug: projectSlug(p.title) });
+    const of = (company?: string) => (p: Project) => ({ ...p, kind, company, group: g.label, slug: projectSlug(p.title) });
     return [...(g.subGroups ?? []).flatMap((s) => s.items.map(of(s.company))), ...(g.items ?? []).map(of(g.company))];
   })
   .sort((a, b) => Number(b.kind === "Work") - Number(a.kind === "Work"));

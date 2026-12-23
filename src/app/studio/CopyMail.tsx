@@ -19,7 +19,7 @@ export function CopyMail() {
   return (
     <button type="button" className="s-btn s-btn--line" onClick={copy}>
       <span aria-live="polite">
-        {state === "ok" ? "Email copied" : state === "no" ? "Select the address to copy" : "Copy email"}
+        {state === "ok" ? "Copied" : state === "no" ? "Press ⌘C" : "Copy"}
       </span>
     </button>
   );

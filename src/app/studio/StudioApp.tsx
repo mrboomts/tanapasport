@@ -7,15 +7,15 @@ import type { StudioScene } from "./scene";
 
 /** Section, label, and the solid that stands for it (an index into SOLIDS). */
 export const NAV = [
-  ["work", "Work", 0],
+  ["intro", "Intro", 3],
   ["experience", "Experience", 1],
-  ["certifications", "Certificates", 2],
-  ["about", "About", 4],
-  ["contact", "Contact", 3],
+  ["work", "Work", 0],
+  ["certifications", "Certifications", 2],
+  ["profile", "Profile", 4],
 ] as const;
 
 /** Section names used by earlier versions of the site. */
-const ALIAS: Record<string, string> = { intro: "top", index: "top", profile: "about" };
+const ALIAS: Record<string, string> = { index: "top", about: "profile" };
 
 const hash = () => decodeURIComponent(location.hash.slice(1));
 
@@ -55,7 +55,7 @@ export function StudioApp() {
   useLayoutEffect(() => {
     document.title = entry
       ? `${entry.title} | Tanapas Suppamongkol`
-      : "Tanapas Suppamongkol | UX/UI Designer";
+      : "Tanapas Suppamongkol — UX/UI Design Portfolio";
     if (entry) window.scrollTo(0, 0);
     else if (homeY.current !== null) window.scrollTo(0, homeY.current);
     else if (hash()) goTo(hash());
