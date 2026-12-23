@@ -2,11 +2,12 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { SOCIAL_BRAND } from "../components/socialBrand";
 import { buildStudy, orderedActions, projectDetails, type Screenshot } from "../data/projectDetails";
 import { roomOf, type Entry } from "./projects";
+import { Rise, RiseFigure } from "./motion";
 import { Stage } from "./Stage";
 
 function Screen({ shot }: { shot: Screenshot }) {
   return (
-    <figure className="s-shot" data-frame={shot.frame}>
+    <RiseFigure className="s-shot" data-frame={shot.frame}>
       <a href={shot.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full image: ${shot.caption || "project artwork"}`}>
         <img src={shot.src} alt={shot.caption} loading="lazy" decoding="async" />
       </a>
@@ -16,7 +17,7 @@ function Screen({ shot }: { shot: Screenshot }) {
           {shot.note ? <p>{shot.note}</p> : null}
         </figcaption>
       ) : null}
-    </figure>
+    </RiseFigure>
   );
 }
 
@@ -46,7 +47,7 @@ export function CasePage({
     <article className="s-case">
       <header className="s-room s-case-top" data-tone={room?.tone ?? "mist"}>
         <Stage set={set} src={set === "cover" ? detail.cover : undefined} fallback={detail.cover} />
-        <div className="s-room-copy">
+        <Rise className="s-room-copy">
           <button type="button" className="s-back" aria-label="Back" onClick={onClose}>
             <ArrowLeft size={18} aria-hidden /> {poster ? "Project" : "Case study"}
           </button>
@@ -67,7 +68,7 @@ export function CasePage({
               ))}
             </div>
           ) : null}
-        </div>
+        </Rise>
       </header>
 
       <div className="s-plain">
@@ -81,12 +82,12 @@ export function CasePage({
         </dl>
 
         {(
-          <div className="s-prose">
+          <Rise className="s-prose">
             {poster ? null : <h2>Overview</h2>}
             <p>{detail.description}</p>
             {detail.note ? <p>{detail.note}</p> : null}
             {detail.noteRed ? <p className="s-warn">{detail.noteRed}</p> : null}
-          </div>
+          </Rise>
         )}
 
         {study.highlights?.length ? (

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { profile } from "../data/portfolio";
+import { MotionConfig } from "motion/react";
+import { GrandCursor } from "../grand/GrandCursor";
+import { SoundMenu } from "../hub/SoundMenu";
+import { sound } from "../hub/sound";
 import { CasePage } from "./CasePage";
 import { Home } from "./Home";
 import { bySlug, type Entry } from "./projects";
@@ -75,6 +79,7 @@ export function StudioApp() {
   }, []);
 
   const close = useCallback(() => {
+    sound.leave();
     if (inside.current) history.back();
     else {
       history.replaceState(null, "", location.pathname);
@@ -94,6 +99,7 @@ export function StudioApp() {
   const section = (id: string) => (e: React.MouseEvent) => {
     e.preventDefault();
     setMenu(false);
+    if (id === "top") sound.leave();
     visit(id);
   };
 
@@ -107,6 +113,7 @@ export function StudioApp() {
     const from = (e.currentTarget.querySelector("[data-solid]") ?? e.currentTarget).getBoundingClientRect();
     setMenu(false);
     setFlying(true);
+    sound.enter(solid);
     let there = false;
     const arrive = () => {
       if (there) return;
@@ -196,16 +203,21 @@ export function StudioApp() {
             </a>
           ))}
         </nav>
+        <SoundMenu />
       </header>
 
       <canvas className="s-canvas" ref={canvas} aria-hidden />
 
+      <GrandCursor ring={false} />
+
+      <MotionConfig reducedMotion="user">
       <main id="main" tabIndex={-1}>
         <div hidden={!!entry}>
           <Home onOpen={open} onSection={section} onShape={shape} />
         </div>
         {entry ? <CasePage key={entry.slug} entry={entry} onClose={close} /> : null}
       </main>
+      </MotionConfig>
     </div>
   );
 }
