@@ -20,11 +20,11 @@ import { SET_ART } from "./setArt";
 export type StudioScene = {
   refresh(): void;
   /**
-   * Fly a menu solid to the middle of the screen, call `onJump` while the
+   * Fly a menu solid from `from` to the middle of the screen, call `onJump` while the
    * sets are out of sight, then burst it into dust over whatever set the
    * page has moved to. Resolves (via `onDone`) as the dust starts to fall.
    */
-  fly(solid: number, onJump: () => void, onDone: () => void): void;
+  fly(solid: number, from: DOMRect, onJump: () => void, onDone: () => void): void;
   dispose(): void;
 };
 
@@ -979,9 +979,11 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
 
   return {
     refresh: invalidate,
-    fly(i, onJump, onDone) {
-      const g = solids[i].g;
-      flight = { i, t: 0, from: g.position.clone(), s: g.scale.x, jumped: false, broke: false, onJump, onDone };
+    fly(i, r, onJump, onDone) {
+      const unit = (HALF_H * 2) / H;
+      const from = new THREE.Vector3((r.left + r.width / 2 - W / 2) * unit, (H / 2 - r.top - r.height / 2) * unit, 0);
+      const s = (Math.min(r.width, r.height) / 2) * unit;
+      flight = { i, t: 0, from, s, jumped: false, broke: false, onJump, onDone };
       burst.visible = false;
       invalidate();
     },

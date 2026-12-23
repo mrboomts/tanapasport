@@ -82,9 +82,8 @@ export function StudioApp() {
     }
   }, []);
 
-  const section = (id: string) => (e: React.MouseEvent) => {
-    e.preventDefault();
-    setMenu(false);
+  /** Go to a section, from home or from inside a case study. */
+  const visit = (id: string) => {
     homeY.current = null;
     history.pushState(null, "", id === "top" ? location.pathname : `#${id}`);
     if (entry) {
@@ -92,23 +91,38 @@ export function StudioApp() {
       setEntry(null);
     } else goTo(id);
   };
+  const section = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu(false);
+    visit(id);
+  };
 
-  /** A menu solid: same destination as the link, but it takes you there. */
-  const shape = (id: string, solid: number) => (e: React.MouseEvent) => {
+  /** Any menu link, solid or word: its solid carries you there. */
+  const shape = (id: string, solid: number) => (e: React.MouseEvent<HTMLElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     const s = scene.current;
     if (!s || matchMedia("(prefers-reduced-motion: reduce)").matches) return section(id)(e);
     e.preventDefault();
     if (flying) return;
+    const from = (e.currentTarget.querySelector("[data-solid]") ?? e.currentTarget).getBoundingClientRect();
+    setMenu(false);
     setFlying(true);
-    s.fly(
-      solid,
-      () => {
-        history.pushState(null, "", `#${id}`);
-        goTo(id);
-      },
-      () => setFlying(false),
-    );
+    let there = false;
+    const arrive = () => {
+      if (there) return;
+      there = true;
+      visit(id);
+    };
+    // frames can stall (a lost GPU, a tab sent to the back): the page must
+    // still get there, and never stay dark
+    const late = window.setTimeout(() => {
+      arrive();
+      setFlying(false);
+    }, 1800);
+    s.fly(solid, from, arrive, () => {
+      clearTimeout(late);
+      setFlying(false);
+    });
   };
 
   /* ---------- the studio (its own chunk) ---------- */
@@ -173,8 +187,8 @@ export function StudioApp() {
           {menu ? "Close" : "Menu"}
         </button>
         <nav id="s-nav-links" className="s-nav-links" aria-label="Sections">
-          {NAV.map(([id, label]) => (
-            <a key={id} href={`#${id}`} onClick={section(id)}>
+          {NAV.map(([id, label, solid]) => (
+            <a key={id} href={`#${id}`} onClick={shape(id, solid)}>
               {label}
             </a>
           ))}

@@ -15,7 +15,7 @@ import { NAV } from "./StudioApp";
 type Props = {
   onOpen: (slug: string) => void;
   onSection: (id: string) => (e: MouseEvent) => void;
-  onShape: (id: string, solid: number) => (e: MouseEvent) => void;
+  onShape: (id: string, solid: number) => (e: MouseEvent<HTMLElement>) => void;
 };
 
 const FILTERS: (Kind | "All")[] = ["All", "Work", "Personal", "Internship", "Study"];
