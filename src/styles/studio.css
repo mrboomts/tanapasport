@@ -622,3 +622,21 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
 .s-links a:hover, .s-qr a:hover, .s-facts a:hover, .s-mail:hover, .s-totop:hover { color: #fff; }
 .s-nav-links a:hover, .s-nav-toggle:hover { color: #f7e2a8; }
 :focus-visible { outline-color: var(--mist); }
+/* one column: the light belongs behind the set, not down the whole footer */
+@media (max-width: 900px) {
+  .s-contact {
+    --y: calc(clamp(4rem, 13vh, 8.5rem) + 20svh);
+    background:
+      radial-gradient(ellipse 62vw 21svh at 50% var(--y), color-mix(in oklab, var(--glow) 55%, transparent), transparent 100%),
+      radial-gradient(ellipse 95vw 32svh at 50% var(--y), color-mix(in oklab, var(--glow) 20%, transparent), transparent 100%);
+  }
+  /* same for these two: lit from the stage itself, which goes under the canvas */
+  #experience, #certifications { background: none; }
+  .s-career { z-index: auto; }
+  .s-career > .s-jobs { position: relative; z-index: 2; }
+  .s-career > .s-stage, #certifications > .s-stage {
+    z-index: 0;
+    margin-inline: calc(var(--pad) * -1);
+    background: radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in oklab, var(--glow) 48%, transparent), color-mix(in oklab, var(--glow) 16%, transparent) 55%, transparent 100%);
+  }
+}
