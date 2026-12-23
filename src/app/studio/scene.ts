@@ -189,6 +189,10 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     return new THREE.Mesh(g, mat);
   }
 
+  /** The site's own gold. Dimmed it turns olive, warmed it turns orange, so
+   *  its plinths are plain charcoal and only the line of light is gold. */
+  const GOLD = "#e9c877";
+
   /** Polished dark block with a line of light round its foot. */
   function plinth(w: number, d: number, color: string, h = 0.42) {
     const g = new THREE.Group();
@@ -196,7 +200,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     const top = slab(
       w, d, h, 0.4,
       new THREE.MeshPhysicalMaterial({
-        color: tint.clone().multiplyScalar(0.16), roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.18, envMapIntensity: 0.45,
+        color: color === GOLD ? new THREE.Color("#1b1a20") : tint.clone().multiplyScalar(0.16), roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.18, envMapIntensity: 0.45,
       }),
     );
     top.rotation.x = -Math.PI / 2;
@@ -332,7 +336,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       const p = phone(SET_ART.obMap, 0.98);
       const box = block(1.75, 1.75, 0.5, 0.14, SET_ART.choobini, "#f3dcae");
       const cards = [SET_ART.cards[5], SET_ART.cards[3], SET_ART.cards[0]].map((c) => card(c, 0.82));
-      root.add(plinth(9.6, 5, "#f0ab3c"), l.g, p, box, ...cards);
+      root.add(plinth(9.6, 5, GOLD), l.g, p, box, ...cards);
       return {
         glow: "#e9c877",
         root,
@@ -397,7 +401,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       };
     },
     dealer: () => laptopSet(SET_ART.dealer, "#2fb4ff"),
-    hmeter: () => laptopSet(SET_ART.hmeter, "#f0ab3c"),
+    hmeter: () => laptopSet(SET_ART.hmeter, GOLD),
     sas: () => {
       const root = new THREE.Group();
       const cards = SET_ART.cards.map((c) => card(c, 1.25));
@@ -442,7 +446,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     certs: () => {
       const root = new THREE.Group();
       const frames = SET_ART.certs.map((c) => block(2.5, 1.86, 0.14, 0.06, c, "#2a2d36"));
-      root.add(plinth(11.4, 3.2, "#f0ab3c"), ...frames);
+      root.add(plinth(11.4, 3.2, GOLD), ...frames);
       return {
         glow: "#e9c877",
         root,
@@ -588,9 +592,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
         1.52,
       );
 
-      root.add(plinth(7.4, 4.2, "#ffab1f"), board, palette, brush, ...coins);
+      root.add(plinth(7.4, 4.2, GOLD), board, palette, brush, ...coins);
       return {
-        glow: "#ffab1f",
+        glow: GOLD,
         root,
         w: 7.6,
         h: 5.4,
@@ -611,7 +615,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     // every other project: its cover, printed on a board
     cover: (el) => {
       const root = new THREE.Group();
-      root.add(plinth(6, 3.6, "#f0ab3c"));
+      root.add(plinth(6, 3.6, GOLD));
       // the board takes the artwork's own proportions, so nothing is cut
       const board = new THREE.Group();
       let h = 3.45;

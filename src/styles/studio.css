@@ -9,7 +9,7 @@
   --line: #262b3a;
   --paper: #0b0e16;
   --mist: #e9c877;
-  --glow: #b8741a; /* gold as light on a dark wall: any yellower and it turns olive */
+  --glow: #a98a58; /* the gold as light on a dark wall: soft, or it turns orange or olive */
   --gold: linear-gradient(120deg, #f7e2a8 0%, #e9c877 45%, #c9a253 100%);
   --pad: clamp(1.25rem, 5vw, 5.5rem);
   --nav: 60px;
@@ -256,8 +256,8 @@ main { transition: opacity 0.45s ease; }
 
 
 .s-certs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); gap: 2.5rem 1.75rem; }
-#experience { background: radial-gradient(ellipse 42% 46% at 78% 48%, rgb(255 171 31 / 0.3), transparent 100%); }
-#certifications { background: radial-gradient(ellipse 60% 48% at 50% 42%, rgb(184 116 26 / 0.34), transparent 100%); }
+#experience { background: radial-gradient(ellipse 42% 46% at 78% 48%, rgb(169 138 88 / 0.38), transparent 100%); }
+#certifications { background: radial-gradient(ellipse 60% 48% at 50% 42%, rgb(169 138 88 / 0.34), transparent 100%); }
 #certifications > .s-stage { height: min(46svh, 26rem); margin: -1rem calc(var(--pad) * -0.6) 2rem; }
 .s-certs p { color: var(--soft); font-size: 0.9375rem; margin-top: 0.25rem; }
 .s-links { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
