@@ -158,10 +158,10 @@ export function CasePage({
         ) : null}
 
         {actions.length ? <div className="s-row s-end">
-          {actions.map((a, i) => (
+          {actions.map((a) => (
             <a
               key={a.label}
-              className={i === 0 ? "s-btn" : "s-btn s-btn--line"}
+              className={a.variant === "primary" ? "s-btn" : "s-btn s-btn--line"}
               href={a.href}
               target="_blank"
               rel="noopener noreferrer"

@@ -177,7 +177,6 @@ main { transition: opacity 0.45s ease; }
     radial-gradient(ellipse 85% 62% at var(--x) 50%, color-mix(in oklab, var(--glow) 24%, transparent), transparent 100%);
 }
 .s-room:nth-child(even) { --x: 70%; }
-.s-room .s-btn:not(.s-btn--line), .s-hero .s-btn:not(.s-btn--line) { background: var(--glow); border-color: var(--glow); }
 .s-room-client { color: var(--glow); }
 
 .s-room {
@@ -232,7 +231,7 @@ main { transition: opacity 0.45s ease; }
 .s-filters button { position: relative; min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 10px; background: none; font-weight: 550; }
 .s-filters button:hover { background: #171b28; }
 .s-filters button span { position: relative; }
-.s-filters button .s-tab-ink { position: absolute; inset: 0; border-radius: 10px; background: var(--ink); }
+.s-filters button .s-tab-ink { position: absolute; inset: 0; border-radius: 10px; background: var(--gold); }
 .s-filters button[aria-pressed="true"] { background: none; color: var(--paper); transition: color 0.2s ease; }
 
 .s-index li { border-top: 1px solid var(--line); }
@@ -613,3 +612,13 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
 /* the current site's gold, on the two biggest words */
 .s-hero .s-kicker, .g-journey-word--fill { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .s-hero .s-kicker { padding-bottom: 0.12em; margin-bottom: 0.6rem; }
+
+/* buttons and links in gold, as on the current site */
+.s-btn { gap: 0.35rem; border: 1px solid transparent; background: var(--gold) border-box; color: var(--paper); box-shadow: 0 10px 30px rgb(233 200 119 / 0.18); }
+.s-btn--line { background: rgb(255 255 255 / 0.04); border-color: rgb(233 200 119 / 0.45); color: #f7e2a8; box-shadow: none; }
+.s-btn--line:hover { background: rgb(233 200 119 / 0.14); border-color: var(--mist); color: #f7e2a8; }
+.s-links a, .s-qr a, .s-facts a, .s-mail, .s-totop, .s-back, .s-sticker em, .h-sound[data-on="true"] { color: #f7e2a8; }
+.s-links a, .s-qr a, .s-facts a, .s-mail, .s-totop, .s-sticker em { text-decoration-color: rgb(233 200 119 / 0.5); }
+.s-links a:hover, .s-qr a:hover, .s-facts a:hover, .s-mail:hover, .s-totop:hover { color: #fff; }
+.s-nav-links a:hover, .s-nav-toggle:hover { color: #f7e2a8; }
+:focus-visible { outline-color: var(--mist); }

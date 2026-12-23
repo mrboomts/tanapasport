@@ -146,7 +146,7 @@ export function Home({ onOpen, onSection, onShape }: Props) {
             <Num n={2} /> Experience
           </h2>
           <p className="s-lede">{profile.experienceIntro}</p>
-          <a className="s-btn s-btn--line" href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">
+          <a className="s-btn" href={profile.resumeUrl} target="_blank" rel="noopener noreferrer">
             View my resume <ArrowUpRight size={16} aria-hidden />
           </a>
         </Rise>
