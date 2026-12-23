@@ -8,9 +8,15 @@ import portfolioQr from "../../imports/QrCode/portfolio-qr.png";
 import { CopyMail } from "./CopyMail";
 import { entries, rooms, type Kind } from "./projects";
 import { SET_ART } from "./setArt";
+import { SolidIcon } from "../hub/SolidIcon";
 import { Stage } from "./Stage";
+import { NAV } from "./StudioApp";
 
-type Props = { onOpen: (slug: string) => void; onSection: (id: string) => (e: MouseEvent) => void };
+type Props = {
+  onOpen: (slug: string) => void;
+  onSection: (id: string) => (e: MouseEvent) => void;
+  onShape: (id: string, solid: number) => (e: MouseEvent) => void;
+};
 
 const FILTERS: (Kind | "All")[] = ["All", "Work", "Personal", "Internship", "Study"];
 
@@ -40,7 +46,7 @@ const figures: [string, string][] = [
 /** "Mar.2025 - Present" reads better with air and a proper dash. */
 export const period = (p: string) => p.replace(/\./g, " ").replace(" - ", " – ").replace("Present", "now");
 
-export function Home({ onOpen, onSection }: Props) {
+export function Home({ onOpen, onSection, onShape }: Props) {
   const [filter, setFilter] = useState<Kind | "All">("All");
   const shown = useMemo(() => entries.filter((e) => filter === "All" || e.kind === filter), [filter]);
 
@@ -73,6 +79,16 @@ export function Home({ onOpen, onSection }: Props) {
             </div>
           </div>
         </div>
+        <nav className="s-shapes" aria-label="Sections, as shapes">
+          {NAV.map(([id, label, solid]) => (
+            <a key={id} href={`#${id}`} onClick={onShape(id, solid)}>
+              <span data-solid={solid} aria-hidden>
+                <SolidIcon solid={solid} />
+              </span>
+              {label}
+            </a>
+          ))}
+        </nav>
         <Stage set="hero" fallback={SET_ART.pea} />
       </section>
 

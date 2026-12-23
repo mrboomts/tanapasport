@@ -5,12 +5,13 @@ import { Home } from "./Home";
 import { bySlug, type Entry } from "./projects";
 import type { StudioScene } from "./scene";
 
-const NAV = [
-  ["work", "Work"],
-  ["experience", "Experience"],
-  ["certifications", "Certificates"],
-  ["about", "About"],
-  ["contact", "Contact"],
+/** Section, label, and the solid that stands for it (an index into SOLIDS). */
+export const NAV = [
+  ["work", "Work", 0],
+  ["experience", "Experience", 1],
+  ["certifications", "Certificates", 2],
+  ["about", "About", 4],
+  ["contact", "Contact", 3],
 ] as const;
 
 /** Section names used by earlier versions of the site. */
@@ -27,6 +28,7 @@ export function StudioApp() {
   const [entry, setEntry] = useState<Entry | null>(() => bySlug(hash()));
   const [menu, setMenu] = useState(false);
   const [has3d, setHas3d] = useState(false);
+  const [flying, setFlying] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<StudioScene | null>(null);
   const homeY = useRef<number | null>(null);
@@ -91,6 +93,24 @@ export function StudioApp() {
     } else goTo(id);
   };
 
+  /** A menu solid: same destination as the link, but it takes you there. */
+  const shape = (id: string, solid: number) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const s = scene.current;
+    if (!s || matchMedia("(prefers-reduced-motion: reduce)").matches) return section(id)(e);
+    e.preventDefault();
+    if (flying) return;
+    setFlying(true);
+    s.fly(
+      solid,
+      () => {
+        history.pushState(null, "", `#${id}`);
+        goTo(id);
+      },
+      () => setFlying(false),
+    );
+  };
+
   /* ---------- the studio (its own chunk) ---------- */
   useEffect(() => {
     const probe = document.createElement("canvas");
@@ -115,6 +135,17 @@ export function StudioApp() {
     };
   }, []);
 
+  // on wide screens the solids are the menu while they are in view, so the
+  // same five links in the bar wait until they have scrolled away
+  const [shapesUp, setShapesUp] = useState(true);
+  useEffect(() => {
+    const el = document.querySelector(".s-shapes");
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setShapesUp(e.isIntersecting), { rootMargin: "-60px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
@@ -123,12 +154,12 @@ export function StudioApp() {
   }, [menu]);
 
   return (
-    <div className="s-root" data-3d={has3d}>
+    <div className="s-root" data-3d={has3d} data-flying={flying}>
       <a className="s-skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
         Skip to content
       </a>
 
-      <header className="s-nav" data-menu={menu}>
+      <header className="s-nav" data-menu={menu} data-shapes={shapesUp}>
         <a className="s-nav-name" href="/" onClick={section("top")}>
           {profile.fullName}
         </a>
@@ -154,7 +185,7 @@ export function StudioApp() {
 
       <main id="main" tabIndex={-1}>
         <div hidden={!!entry}>
-          <Home onOpen={open} onSection={section} />
+          <Home onOpen={open} onSection={section} onShape={shape} />
         </div>
         {entry ? <CasePage key={entry.slug} entry={entry} onOpen={open} onClose={close} /> : null}
       </main>

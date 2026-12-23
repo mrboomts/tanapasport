@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { SOLIDS } from "../grand/platonic";
 import { SET_ART } from "./setArt";
 
 /**
@@ -16,7 +17,16 @@ import { SET_ART } from "./setArt";
  * dust and the sway go, and frames are drawn only when something changes.
  */
 
-export type StudioScene = { refresh(): void; dispose(): void };
+export type StudioScene = {
+  refresh(): void;
+  /**
+   * Fly a menu solid to the middle of the screen, call `onJump` while the
+   * sets are out of sight, then burst it into dust over whatever set the
+   * page has moved to. Resolves (via `onDone`) as the dust starts to fall.
+   */
+  fly(solid: number, onJump: () => void, onDone: () => void): void;
+  dispose(): void;
+};
 
 type Prop = {
   /** the colour this set is lit in */
@@ -665,6 +675,174 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   scene.add(new THREE.Points(dustGeo, dustMat));
   let lastScroll = window.scrollY;
 
+  /* ---------- geometry: the menu solids, and Metatron behind the hero ---------- */
+  const lineMat = () =>
+    new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const dotTex = dustMat.map!;
+  const solids = SOLIDS.map((d, i) => {
+    const verts = d.vertices.map((v) => new THREE.Vector3(...v));
+    const edges = lineMat();
+    const dots = new THREE.PointsMaterial({
+      map: dotTex, size: 0.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const g = new THREE.Group();
+    g.add(
+      new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(d.edges.flatMap(([a, b]) => [verts[a], verts[b]])), edges),
+      new THREE.Points(new THREE.BufferGeometry().setFromPoints(verts), dots),
+    );
+    g.rotation.set(0.45 + i * 0.13, i * 1.1, 0);
+    g.visible = false;
+    scene.add(g);
+    return { g, edges, dots, hot: 0, ends: d.edges.map(([a, b]) => [verts[a], verts[b]] as const) };
+  });
+
+  // 13 nodes packed as a cuboctahedron, every pair joined
+  const nodes = [new THREE.Vector3()];
+  for (const a of [1, -1]) for (const b of [1, -1])
+    nodes.push(new THREE.Vector3(a, b, 0), new THREE.Vector3(a, 0, b), new THREE.Vector3(0, a, b));
+  nodes.forEach((v) => v.multiplyScalar(Math.SQRT1_2));
+  const metLine = lineMat();
+  const metDot = new THREE.PointsMaterial({
+    map: dotTex, size: 0.42, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const metatron = new THREE.Group();
+  metatron.add(
+    new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(nodes.flatMap((a, i) => nodes.slice(i + 1).flatMap((b) => [a, b]))),
+      metLine,
+    ),
+    new THREE.Points(new THREE.BufferGeometry().setFromPoints(nodes), metDot),
+  );
+  scene.add(metatron);
+
+  // the dust a solid leaves
+  const BURST = lite ? 220 : 520;
+  const bPos = new Float32Array(BURST * 3);
+  const bVel = new Float32Array(BURST * 3);
+  const bGeo = new THREE.BufferGeometry();
+  bGeo.setAttribute("position", new THREE.BufferAttribute(bPos, 3));
+  const bMat = new THREE.PointsMaterial({
+    map: dotTex, size: 0.17, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const burst = new THREE.Points(bGeo, bMat);
+  burst.visible = false;
+  burst.frustumCulled = false;
+  scene.add(burst);
+
+  const JUMP = 0.55; // seconds: at the centre, page moves
+  const BREAK = 0.8; // solid becomes dust, sets return
+  const FALL = 1.5; // how long the dust lives
+  let flight: {
+    i: number;
+    t: number;
+    from: THREE.Vector3;
+    s: number;
+    jumped: boolean;
+    broke: boolean;
+    onJump: () => void;
+    onDone: () => void;
+  } | null = null;
+  const hurry = () => {
+    if (flight && flight.t < JUMP) flight.t = JUMP;
+  };
+
+  function geometry(dt: number, unit: number) {
+    const tint = lightNow.clone().lerp(new THREE.Color("#fff"), 0.45);
+    const sway = reduced ? 0 : dt;
+
+    // Metatron: faint, only behind the opening set
+    const hero = document.querySelector<HTMLElement>("#top [data-set]");
+    const hr = hero?.getBoundingClientRect();
+    metatron.visible = !!hr && hr.width > 2 && hr.bottom > 0 && !(flight && flight.t < BREAK);
+    if (hr && metatron.visible) {
+      const k = 1 + 8 / DIST; // it stands 8 units back; undo the shrink
+      metatron.position.set((hr.left + hr.width / 2 - W / 2) * unit * k, (H / 2 - (hr.top + hr.height * 0.5)) * unit * k, -8);
+      metatron.scale.setScalar(Math.min(hr.width * 0.46, hr.height * 0.52) * unit * k);
+      metatron.rotation.y += sway * 0.12;
+      metatron.rotation.x = 0.35;
+      metLine.color.copy(lightNow);
+      metDot.color.copy(lightNow);
+      metLine.opacity = 0.26;
+      metDot.opacity = 0.5;
+    }
+
+    solids.forEach((s) => (s.g.visible = false));
+    document.querySelectorAll<HTMLElement>("[data-solid]").forEach((el) => {
+      const i = Number(el.dataset.solid);
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.bottom < 0 || r.top > H || flight) return;
+      const s = solids[i];
+      const btn = el.parentElement!;
+      const hot = btn.matches(":hover, :focus-visible") ? 1 : 0;
+      s.hot += (hot - s.hot) * (reduced ? 1 : 1 - Math.exp(-dt * 9));
+      s.g.visible = true;
+      s.g.position.set((r.left + r.width / 2 - W / 2) * unit, (H / 2 - r.top - r.height / 2) * unit, 0);
+      s.g.scale.setScalar((r.width / 2) * unit * (0.88 + s.hot * 0.2));
+      s.g.rotation.y += sway * (0.35 + s.hot * 1.8);
+      s.g.rotation.x += sway * 0.1;
+      s.edges.color.copy(tint);
+      s.dots.color.copy(tint);
+      s.edges.opacity = 0.62 + s.hot * 0.38;
+      s.dots.opacity = 0.75 + s.hot * 0.25;
+      s.dots.size = 0.14 + s.hot * 0.08;
+    });
+
+    if (!flight) return;
+    const f = flight;
+    f.t += dt;
+    if (f.t >= JUMP && !f.jumped) {
+      f.jumped = true;
+      f.onJump();
+      live.forEach((l) => (l.open = 0));
+    }
+    const s = solids[f.i];
+    const k = clamp(f.t / JUMP);
+    const go = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    if (!f.broke) {
+      s.g.visible = true;
+      s.g.position.lerpVectors(f.from, new THREE.Vector3(0, 0, 2), go);
+      s.g.scale.setScalar(mix(f.s, 2.5, go));
+      s.g.rotation.y += dt * (1 + go * 7);
+      s.g.rotation.x += dt * go * 3;
+      s.edges.color.copy(tint);
+      s.dots.color.copy(tint);
+      s.edges.opacity = s.dots.opacity = 1;
+      s.dots.size = 0.14 + go * 0.24;
+    }
+    if (f.t >= BREAK && !f.broke) {
+      f.broke = true;
+      s.g.updateMatrixWorld(true);
+      const p = new THREE.Vector3();
+      for (let i = 0; i < BURST; i++) {
+        const [a, b] = s.ends[i % s.ends.length];
+        p.lerpVectors(a, b, Math.random()).applyMatrix4(s.g.matrixWorld);
+        bPos.set([p.x, p.y, p.z], i * 3);
+        p.z -= 2;
+        p.normalize().multiplyScalar(2 + Math.random() * 5);
+        bVel.set([p.x, p.y, p.z], i * 3);
+      }
+      s.g.visible = false;
+      burst.visible = true;
+      f.onDone();
+    }
+    if (f.broke) {
+      const drag = Math.exp(-dt * 2.4);
+      for (let i = 0; i < BURST * 3; i++) {
+        bPos[i] += bVel[i] * dt;
+        bVel[i] *= drag;
+        if (i % 3 === 1) bVel[i] -= dt * 1.1;
+      }
+      bGeo.attributes.position.needsUpdate = true;
+      bMat.color.copy(tint);
+      const age = (f.t - BREAK) / FALL;
+      bMat.opacity = clamp(1 - age);
+      if (age >= 1) {
+        burst.visible = false;
+        flight = null;
+      }
+    }
+  }
+
   /* ---------- frames ---------- */
   let W = 1;
   let H = 1;
@@ -761,7 +939,10 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     }
     dustGeo.attributes.position.needsUpdate = true;
 
-    live.forEach((l) => (l.turn.visible = shown.has(l)));
+    geometry(dt, unit);
+    // the sets step out while a solid is on its way
+    const away = !!flight && flight.t < BREAK;
+    live.forEach((l) => (l.turn.visible = shown.has(l) && !away));
     renderer.render(scene, camera);
     if (moving) raf = requestAnimationFrame(frame);
   }
@@ -781,6 +962,8 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   };
   const onUp = () => (held = null);
 
+  window.addEventListener("wheel", hurry, { passive: true });
+  document.addEventListener("pointerover", invalidate);
   window.addEventListener("scroll", invalidate, { passive: true });
   document.addEventListener("pointerdown", onDown);
   window.addEventListener("pointermove", onMove);
@@ -795,11 +978,19 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
 
   return {
     refresh: invalidate,
+    fly(i, onJump, onDone) {
+      const g = solids[i].g;
+      flight = { i, t: 0, from: g.position.clone(), s: g.scale.x, jumped: false, broke: false, onJump, onDone };
+      burst.visible = false;
+      invalidate();
+    },
     dispose() {
       dead = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       bodyRo.disconnect();
+      window.removeEventListener("wheel", hurry);
+      document.removeEventListener("pointerover", invalidate);
       window.removeEventListener("scroll", invalidate);
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
