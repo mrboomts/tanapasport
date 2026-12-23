@@ -177,6 +177,9 @@ export function StudioApp() {
         <a className="s-nav-name" href="/" onClick={section("top")}>
           {profile.fullName}
         </a>
+        <span className="s-role">
+          {profile.role} — {profile.address}
+        </span>
         <button
           type="button"
           className="s-nav-toggle"

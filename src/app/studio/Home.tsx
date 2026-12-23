@@ -62,16 +62,12 @@ export function Home({ onOpen, onSection, onShape }: Props) {
     <>
       <section id="top" className="s-hero">
         <div className="s-hero-copy">
-          <div>
-            <p className="s-kicker">UX/UI Design Portfolio</p>
-            <h1>{profile.fullName}</h1>
-          </div>
-          <div className="s-hero-side">
-            <p>
-              {profile.role} — {profile.address}
-            </p>
-            <p>“{profile.nickname}” · Choose a shape to explore</p>
-          </div>
+          <p className="s-role s-role--hero">
+            {profile.role} — {profile.address}
+          </p>
+          <p className="s-kicker">UX/UI Design Portfolio</p>
+          <h1>{profile.fullName}</h1>
+          <p className="s-alias">“{profile.nickname}” · Choose a shape to explore</p>
         </div>
         <nav className="s-shapes" aria-label="Sections, as shapes">
           {NAV.map(([id, label, solid]) => (
