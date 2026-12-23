@@ -2,8 +2,8 @@ import { Analytics } from "@vercel/analytics/react";
 import { StudioApp } from "./studio/StudioApp";
 
 /**
- * "Studio" edition (branch studio-3d). The dark hub that `main` ships is
- * still in ./hub and ./grand, untouched and unimported here.
+ * "Studio" edition: one scroll, with 3D sets for the work. The dark hub it
+ * replaced is kept whole on the `full-3d` branch.
  */
 export default function App() {
   return (
