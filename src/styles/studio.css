@@ -640,3 +640,8 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
     background: radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in oklab, var(--glow) 48%, transparent), color-mix(in oklab, var(--glow) 16%, transparent) 55%, transparent 100%);
   }
 }
+
+/* touch: Safari's bars sliding in and out must not resize the canvas, and a
+   finger on a set must not flash it */
+@supports (height: 100lvh) { .s-canvas { height: 100lvh; } }
+.s-stage, .s-shapes a { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }

@@ -64,8 +64,14 @@ const part = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 
 export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite: boolean }): StudioScene {
   const { reduced, lite } = opts;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.75 : 2));
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    // Safari may show an emptied buffer on any frame we don't draw; keep it
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -854,9 +860,16 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   let last = 0;
   let dead = false;
   let clock = 0;
-  let odd = false;
+  let stale = true;
 
+  /** Sizing empties the canvas, so it waits for the frame that redraws it. */
   function resize() {
+    stale = true;
+    invalidate();
+  }
+
+  function fitCanvas() {
+    stale = false;
     W = canvas.clientWidth || 1;
     H = canvas.clientHeight || 1;
     renderer.setSize(W, H, false);
@@ -871,7 +884,6 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     cam.near = 1;
     cam.far = 45;
     cam.updateProjectionMatrix();
-    invalidate();
   }
 
   function invalidate() {
@@ -883,11 +895,8 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
 
   function frame(now: number) {
     raf = 0;
-    // phones draw every other frame: the sway is slow enough not to show it
-    if (lite && !reduced && (odd = !odd)) {
-      raf = requestAnimationFrame(frame);
-      return;
-    }
+    // every frame is drawn, on phones too: skipping any made iPads flicker
+    if (stale) fitCanvas();
     // generous cap: on a slow device the props must still arrive on time
     const dt = Math.min(0.3, Math.max(0.001, (now - last) / 1000));
     last = now;
