@@ -32,6 +32,21 @@ import logPoseCover from "../../imports/DmmsPeaPage/logpose-card-cover.png";
 import dealerVisionCover from "../../imports/DealerVisionPage/dealervision-card-cover.png";
 import hMeterCover from "../../imports/HMeterPage/hmeter-card-cover.png";
 import pdpaAmarinCover from "../../imports/PdpaAmarinPage/pdpa-amarin-card-cover.png";
+import astralCover from "../../imports/AstralPage/cover.webp";
+import astralHome from "../../imports/AstralPage/home.webp";
+import astralResult from "../../imports/AstralPage/result.webp";
+import astralWheel from "../../imports/AstralPage/wheel.webp";
+import astralAnimal from "../../imports/AstralPage/animal.webp";
+import astralNumerology from "../../imports/AstralPage/numerology.webp";
+import astralTarotPick from "../../imports/AstralPage/tarot-pick.webp";
+import astralTarotOpen from "../../imports/AstralPage/tarot-open.webp";
+import careerCover from "../../imports/CareerCenterPage/cover.webp";
+import careerHome from "../../imports/CareerCenterPage/home.webp";
+import careerCompare from "../../imports/CareerCenterPage/compare.webp";
+import careerSwitch from "../../imports/CareerCenterPage/switch.webp";
+import careerAi from "../../imports/CareerCenterPage/ai.webp";
+import careerWorkflow from "../../imports/CareerCenterPage/workflow.webp";
+import careerBa from "../../imports/CareerCenterPage/ba.webp";
 import oneTruthCover from "../../imports/OneTruthPage/1truth-card-cover.png";
 import sasCardGameCover from "../../imports/SasCardGamePage/sas-logo-cover.webp";
 import choobiniBanner from "../../imports/Choobini/choobini-banner.webp";
@@ -988,12 +1003,10 @@ export const projectDetails: Record<string, ProjectDetail> = {
   ASTRAL: {
     title: "ASTRAL",
     role: "Owner & Designer",
-    // no artwork yet: the site is being redesigned, so the pages leave its place empty
-    bg: "",
-    cover: "",
+    bg: astralCover,
+    cover: astralCover,
     description:
       "ASTRAL is an astrology website for exploring yourself through the sky you were born under. Enter a birth date, time and place, and it draws your birth chart, then explains what the planets, elements and numbers mean in plain language. It also has a 3D tarot table and a library to look up every symbol, in Thai and English.",
-    noteRed: "* This website is being redesigned. Images will be added later.",
     actions: [],
     study: {
       subtitle: "A birth chart, tarot and numerology website with a 3D sky",
@@ -1010,7 +1023,49 @@ export const projectDetails: Record<string, ProjectDetail> = {
         "Birth details are calculated on the visitor's own device",
         "Thai and English versions",
       ],
-      screens: [],
+      screens: [
+        { src: astralHome, caption: "Home, with a 3D celestial atlas", frame: "browser" },
+        { src: astralResult, caption: "Birth chart result", frame: "browser" },
+        { src: astralWheel, caption: "3D chart wheel and planet positions", frame: "browser" },
+        { src: astralAnimal, caption: "Chinese animal year in 3D", frame: "browser" },
+        { src: astralNumerology, caption: "Birthday numerology", frame: "browser" },
+        { src: astralTarotPick, caption: "Tarot: choosing a face-down card", frame: "browser" },
+        { src: astralTarotOpen, caption: "Tarot: the revealed card", frame: "browser" },
+      ],
+    },
+  },
+  "IT Career Center": {
+    title: "IT Career Center",
+    role: "Owner & Designer",
+    bg: careerCover,
+    cover: careerCover,
+    description:
+      "I made IT Career Center to teach myself. It started with a question: if AI could do almost all of UX/UI work, which career would I move to, and what would I need to learn? The website compares ten IT careers, estimates how much of each one AI can take over, and shows which skills carry over when switching. Each career then has its own step-by-step guide with ready-to-copy AI prompts, in Thai and English.",
+    noteRed: "* AI and difficulty scores are estimates for self-study, not survey data.",
+    actions: [],
+    study: {
+      subtitle: "A self-study website about IT careers in the age of AI",
+      meta: [
+        { label: "Role", value: "Owner & Designer" },
+        { label: "Period", value: "Nov.2026" },
+        { label: "Platform", value: "Responsive website" },
+      ],
+      highlights: [
+        "Ten careers: UX/UI, BA, SA, Frontend, Backend, PO, PM, Data Analyst, QA and Mobile",
+        "For each role, what AI can do, what it can help with and what still needs a person",
+        "Pick a current role and a new one to see what carries over, what to learn and how hard it is",
+        "Compare roles by salary, goals, deliverables, tools and strengths",
+        "A workflow chart showing who works when across one project",
+        "Over 300 topics and 350 ready-to-copy AI prompts",
+      ],
+      screens: [
+        { src: careerHome, caption: "Home, ten careers to choose from", frame: "browser" },
+        { src: careerAi, caption: "How much AI can replace in each role", frame: "browser" },
+        { src: careerSwitch, caption: "Switching careers: what carries over and what to learn", frame: "browser" },
+        { src: careerCompare, caption: "Comparing roles side by side", frame: "browser" },
+        { src: careerWorkflow, caption: "Who works when across a project", frame: "browser" },
+        { src: careerBa, caption: "A career guide: Business Analyst", frame: "browser" },
+      ],
     },
   },
   "1truth": {

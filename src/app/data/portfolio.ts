@@ -142,6 +142,7 @@ export const projectGroups: {
     label: "My personal projects",
     items: [
       { title: "ASTRAL", period: "Oct.2026 - Present", type: "Responsive website", accent: "#14102a" },
+      { title: "IT Career Center", period: "Nov.2026", type: "Responsive website", accent: "#101a33" },
       { title: "SAS Card game", period: "Dec.2025 - Present", type: "Web card game", accent: "#1c0a2e" },
       { title: "1truth", period: "Nov.2025 - Present", type: "Responsive website", accent: "#0c0f18" },
       { title: "Choobini", period: "Aug.2026 - Present", type: "AI 3D character IP", accent: "#8a6a3a", imageAspect: "1 / 1" },

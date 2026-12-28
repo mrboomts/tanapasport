@@ -246,11 +246,7 @@ export function Home({ onOpen, onSection, onShape }: Props) {
                           <span className="s-index-name">{e.title}</span>
                           <span className="s-index-type">{e.type}</span>
                           <span className="s-index-when">{e.period}</span>
-                          {images.projects[e.title] ? (
-                            <img src={images.projects[e.title]} alt="" loading="lazy" decoding="async" />
-                          ) : (
-                            <span className="s-index-blank" aria-hidden />
-                          )}
+                          <img src={images.projects[e.title]} alt="" loading="lazy" decoding="async" />
                           <ArrowUpRight size={20} aria-hidden />
                         </a>
                       </motion.li>

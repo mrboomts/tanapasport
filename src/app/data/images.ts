@@ -23,6 +23,8 @@ import projLogPose from "../../imports/DmmsPeaPage/logpose-card-cover.png";
 import projDealerVision from "../../imports/DealerVisionPage/dealervision-card-cover.png";
 import projHMeter from "../../imports/HMeterPage/hmeter-card-cover.png";
 import projPdpaAmarin from "../../imports/PdpaAmarinPage/pdpa-amarin-card-cover.png";
+import projAstral from "../../imports/AstralPage/cover.webp";
+import projCareer from "../../imports/CareerCenterPage/thumb.webp";
 import projOneTruth from "../../imports/OneTruthPage/1truth-card-cover.png";
 import projSasCardGame from "../../imports/SasCardGamePage/sas-logo-cover.webp";
 import projChoobini from "../../imports/Choobini/choobini-thumb.webp";
@@ -55,6 +57,8 @@ export const images = {
     ChocBana: projChocBana,
     "Starbucks website redesign": projStarbucks,
     "Book Buffet": projBookBuffet,
+    ASTRAL: projAstral,
+    "IT Career Center": projCareer,
     "1truth": projOneTruth,
     "SAS Card game": projSasCardGame,
     Choobini: projChoobini,
