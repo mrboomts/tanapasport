@@ -758,7 +758,7 @@ export const projectDetails: Record<string, ProjectDetail> = {
       { label: "Visit website", href: "https://log-pose.vitalsea.net/", variant: "primary" },
       {
         label: "View Figma",
-        href: "https://www.figma.com/design/DVI8SZzg7AbTa2RuahFMY2/Logpose-CMS?t=srMvrYsBJBp7QiEX-0",
+        href: "https://www.figma.com/design/p66VmbgbV0YwZ6Pan6QLld/Logpose-CMS?node-id=0-1&t=RwvbkSlJxIZMAD6H-1",
         variant: "secondary",
       },
       {
