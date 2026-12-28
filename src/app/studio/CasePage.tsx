@@ -41,8 +41,10 @@ export function CasePage({
 
   return (
     <article className="s-case">
-      <header className="s-room s-case-top" data-tone={room?.tone ?? "mist"}>
-        <Stage set={set} src={set === "cover" ? detail.cover : undefined} fallback={detail.cover} />
+      <header className="s-room s-case-top" data-tone={room?.tone ?? "mist"} data-blank={detail.cover ? undefined : true}>
+        {detail.cover ? (
+          <Stage set={set} src={set === "cover" ? detail.cover : undefined} fallback={detail.cover} />
+        ) : null}
         <Rise className="s-room-copy">
           <button type="button" className="s-back" aria-label="Back to projects" onClick={onClose}>
             <ArrowLeft size={18} aria-hidden /> Projects

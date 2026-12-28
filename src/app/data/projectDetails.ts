@@ -985,6 +985,34 @@ export const projectDetails: Record<string, ProjectDetail> = {
       },
     ],
   },
+  ASTRAL: {
+    title: "ASTRAL",
+    role: "Owner & Designer",
+    // no artwork yet: the site is being redesigned, so the pages leave its place empty
+    bg: "",
+    cover: "",
+    description:
+      "ASTRAL is an astrology website for exploring yourself through the sky you were born under. Enter a birth date, time and place, and it draws your birth chart, then explains what the planets, elements and numbers mean in plain language. It also has a 3D tarot table and a library to look up every symbol, in Thai and English.",
+    noteRed: "* This website is being redesigned. Images will be added later.",
+    actions: [],
+    study: {
+      subtitle: "A birth chart, tarot and numerology website with a 3D sky",
+      meta: [
+        { label: "Role", value: "Owner & Designer" },
+        { label: "Period", value: "Oct.2026 - Present" },
+        { label: "Platform", value: "Responsive website" },
+      ],
+      highlights: [
+        "A birth chart with planets, houses and Ascendant, viewed as a 3D or 2D wheel",
+        "Western zodiac elements, Chinese animal year and birthday numerology in one result",
+        "Tarot with 78 cards: choose a question, shuffle, pick face-down cards and tap to reveal",
+        "Works without a birth time by using noon as an estimate",
+        "Birth details are calculated on the visitor's own device",
+        "Thai and English versions",
+      ],
+      screens: [],
+    },
+  },
   "1truth": {
     title: "1truth",
     role: "Owner, Designer & YouTube Video Creator",
