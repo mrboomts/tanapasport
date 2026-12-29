@@ -928,7 +928,6 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   let scrolledAt = -1e4;
   let wake = 0;
   let spin = 0;
-  let odd = false;
 
   /** Images land one by one; wait for a lull, then redraw once. */
   function artLanded() {
@@ -941,7 +940,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   }
 
   /** Copy the middle of what was just drawn onto `el`'s own canvas. */
-  function print(el: HTMLElement, w: number, h: number, bleed: number, k: number, y = H / 2) {
+  function print(el: HTMLElement, w: number, h: number, bleed: number, k: number, turning: boolean) {
     let p = prints.get(el);
     if (!p) {
       const c = document.createElement("canvas");
@@ -959,11 +958,35 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       p.c.height = ch;
       p.c.style.inset = `${-bleed * 100}%`;
     }
+    // read back rather than drawImage: iOS may copy a frame that is not this one
+    const sw = Math.min(canvas.width, Math.round(bw));
+    const sh = Math.min(canvas.height, Math.round(bh));
+    const gl = renderer.getContext();
+    const raw = new Uint8Array(sw * sh * 4);
+    gl.readPixels((canvas.width - sw) >> 1, (canvas.height - sh) >> 1, sw, sh, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    const px = new ImageData(sw, sh);
+    for (let y = 0; y < sh; y++) {
+      let from = (sh - 1 - y) * sw * 4;
+      let to = y * sw * 4;
+      for (let x = 0; x < sw; x++, from += 4, to += 4) {
+        const a = raw[from + 3];
+        if (!a) continue;
+        const f = 255 / a; // the 3D canvas keeps its colours multiplied by alpha
+        px.data[to] = raw[from] * f;
+        px.data[to + 1] = raw[from + 1] * f;
+        px.data[to + 2] = raw[from + 2] * f;
+        px.data[to + 3] = a;
+      }
+    }
     const g = p.c.getContext("2d")!;
     g.clearRect(0, 0, cw, ch);
-    g.drawImage(canvas, (W * pr - bw) / 2, y * pr - bh / 2, bw, bh, 0, 0, cw, ch);
-    if (!p.c.isConnected) el.append(p.c);
-    dropImage(p);
+    g.putImageData(px, (cw - sw) >> 1, (ch - sh) >> 1);
+    // under a finger the canvas shows at once; otherwise the last picture
+    // stays up until the new one is ready to take its place
+    if (turning || !p.img) {
+      if (!p.c.isConnected) el.append(p.c);
+      if (p.img) p.img.style.visibility = "hidden";
+    }
     p.w = w;
     p.h = h;
     p.round = round;
@@ -992,7 +1015,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
    * iOS throws away canvases that are off screen, and a set drawn once would
    * come back empty until touched. A picture survives, so it becomes one.
    */
-  function keep(p: Print) {
+  function keep(el: HTMLElement, p: Print) {
     if (isBlank(p.c)) {
       if (p.tries++ < 20) p.round = -1; // draw it again
       return;
@@ -1007,10 +1030,20 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       img.style.inset = p.c.style.inset;
       img.src = URL.createObjectURL(blob);
       await img.decode().catch(() => {});
-      if (dead || p.v !== v || !p.c.parentElement) return URL.revokeObjectURL(img.src);
-      p.c.replaceWith(img);
+      if (dead || p.v !== v || !el.isConnected) return URL.revokeObjectURL(img.src);
+      const old = p.img;
       p.img = img;
-      p.c.width = p.c.height = 0; // hand the memory back
+      el.append(img);
+      // both stay up for a moment, so there is never a frame with neither
+      setTimeout(() => {
+        if (old) {
+          old.remove();
+          URL.revokeObjectURL(old.src);
+        }
+        if (p.v !== v) return;
+        p.c.remove();
+        p.c.width = p.c.height = 0; // hand the memory back
+      }, 120);
     });
   }
 
@@ -1020,7 +1053,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     metatron.visible = dust.visible = burst.visible = false;
   }
 
-  function printSet(el: HTMLElement, w: number, h: number) {
+  function printSet(el: HTMLElement, w: number, h: number, turning: boolean) {
     const l = summon(el);
     hideAll();
     const unit = (HALF_H * 2) / H;
@@ -1035,63 +1068,114 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     back.color.copy(lightNow);
     side.color.copy(lightNow);
     renderer.render(scene, camera);
-    const p = print(el, w, h, BLEED, k);
-    if (l.drag === l.dragTo) keep(p);
+    const p = print(el, w, h, BLEED, k, turning);
+    if (l.drag === l.dragTo) keep(el, p);
     return p;
   }
 
-  /** Metatron has a layer of its own behind the opening set, so it can turn. */
+  /**
+   * Metatron and the menu solids never stop turning, so on touch screens
+   * they are drawn as plain lines, straight onto canvases of their own. iOS
+   * can hand back an empty picture when the 3D canvas is copied every frame,
+   * and they would blink.
+   */
+  const wires = new Map<HTMLElement, HTMLCanvasElement>();
+  const inked = new Map<string, HTMLCanvasElement>();
+  const vec = new THREE.Vector3();
+  function inkDot(color: string) {
+    let c = inked.get(color);
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = c.height = 32;
+      const g = c.getContext("2d")!;
+      g.drawImage(dot, 0, 0);
+      g.globalCompositeOperation = "source-in";
+      g.fillStyle = color;
+      g.fillRect(0, 0, 32, 32);
+      inked.set(color, c);
+    }
+    return c;
+  }
+  function wire(
+    el: HTMLElement,
+    o: { r: number; turn: THREE.Euler; pts: THREE.Vector3[]; ends: (readonly [number, number])[]; color: string; line: number; dots: number; dotPx: number },
+  ) {
+    let c = wires.get(el);
+    if (!c) {
+      c = document.createElement("canvas");
+      c.className = "s-print";
+      c.style.inset = `${-BLEED * 100}%`;
+      el.append(c);
+      wires.set(el, c);
+    }
+    const pr = renderer.getPixelRatio();
+    const w = el.offsetWidth * (1 + BLEED * 2);
+    const h = el.offsetHeight * (1 + BLEED * 2);
+    const cw = Math.round(w * pr);
+    const ch = Math.round(h * pr);
+    if (c.width !== cw || c.height !== ch) {
+      c.width = cw;
+      c.height = ch;
+    }
+    const far = (DIST * H) / (HALF_H * 2); // the camera's distance, in CSS pixels
+    const at = o.pts.map((p) => {
+      vec.copy(p).applyEuler(o.turn).multiplyScalar(o.r);
+      const k = far / (far - vec.z);
+      return [w / 2 + vec.x * k, h / 2 - vec.y * k, k];
+    });
+    const g = c.getContext("2d")!;
+    g.setTransform(pr, 0, 0, pr, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, w, h);
+    g.globalCompositeOperation = "lighter";
+    g.strokeStyle = o.color;
+    g.lineWidth = 1 / pr;
+    g.globalAlpha = o.line;
+    // one stroke per line, so crossings add up as light does
+    for (const [a, b] of o.ends) {
+      g.beginPath();
+      g.moveTo(at[a][0], at[a][1]);
+      g.lineTo(at[b][0], at[b][1]);
+      g.stroke();
+    }
+    g.globalAlpha = o.dots;
+    const ink = inkDot(o.color);
+    for (const [x, y, k] of at) {
+      const d = o.dotPx * k;
+      g.drawImage(ink, x - d / 2, y - d / 2, d, d);
+    }
+  }
+
   let halo: HTMLElement | null = null;
-  function printMetatron(stage: HTMLElement, dt: number) {
+  const nodePairs = nodes.flatMap((_, i) => nodes.slice(i + 1).map((_, j) => [i, i + 1 + j] as const));
+  function wireMetatron(stage: HTMLElement, dt: number) {
     if (!halo) {
       halo = document.createElement("span");
       halo.className = "s-halo";
     }
     if (halo.parentElement !== stage) stage.prepend(halo);
-    hideAll();
-    const w = stage.offsetWidth;
-    const h = stage.offsetHeight;
-    const unit = (HALF_H * 2) / H;
-    const k = Math.min(1, W / (w * (1 + BLEED * 2)), H / (h * (1 + BLEED * 2)));
-    lightNow.set("#e9c877");
-    metatron.visible = true;
-    metatron.position.set(0, 0, -8);
-    metatron.scale.setScalar(Math.min(w * 0.46, h * 0.52) * unit * k * (1 + 8 / DIST));
     metatron.rotation.x = 0.35;
     metatron.rotation.y += reduced ? 0 : dt * 0.12;
-    metLine.color.copy(lightNow);
-    metDot.color.copy(lightNow);
-    metLine.opacity = 0.26;
-    metDot.opacity = 0.5;
-    renderer.render(scene, camera);
-    print(halo, w, h, BLEED, k);
+    wire(halo, {
+      r: Math.min(stage.offsetWidth * 0.46, stage.offsetHeight * 0.52),
+      turn: metatron.rotation, pts: nodes, ends: nodePairs, color: "#e9c877",
+      line: 0.26, dots: 0.5, dotPx: (0.42 * H * 0.5) / (DIST + 8),
+    });
   }
 
-  /** The five menu solids share one drawing, laid out in a row. */
-  function printSolids(els: HTMLElement[], dt: number) {
-    hideAll();
-    const unit = (HALF_H * 2) / H;
-    lightNow.set("#e9c877");
-    const tint = lightNow.clone().lerp(new THREE.Color("#fff"), 0.45);
+  const solidPts = SOLIDS.map((d) => d.vertices.map((v) => new THREE.Vector3(...v)));
+  const solidInk = `#${new THREE.Color("#e9c877").lerp(new THREE.Color("#fff"), 0.45).getHexString()}`;
+  function wireSolids(els: HTMLElement[], dt: number) {
     spin += reduced ? 0 : dt;
-    const at = els.map((el) => {
+    els.forEach((el) => {
       const i = Number(el.dataset.solid);
-      const w = el.offsetWidth;
-      const y = H * (0.1 + i * 0.2);
-      const s = solids[i];
-      s.g.visible = true;
-      s.g.position.set(0, (H / 2 - y) * unit, 0);
-      s.g.scale.setScalar((w / 2) * unit * 0.88);
-      s.g.rotation.set(0.45 + i * 0.13 + spin * 0.1, i * 1.1 + spin * 0.35, 0);
-      s.edges.color.copy(tint);
-      s.dots.color.copy(tint);
-      s.edges.opacity = 0.62;
-      s.dots.opacity = 0.75;
-      s.dots.size = 0.14;
-      return { el, w, h: el.offsetHeight, y };
+      const turn = solids[i].g.rotation;
+      turn.set(0.45 + i * 0.13 + spin * 0.1, i * 1.1 + spin * 0.35, 0);
+      wire(el, {
+        r: (el.offsetWidth / 2) * 0.88, turn, pts: solidPts[i], ends: SOLIDS[i].edges as [number, number][],
+        color: solidInk, line: 0.62, dots: 0.75, dotPx: (0.14 * H * 0.5) / DIST,
+      });
     });
-    renderer.render(scene, camera);
-    at.forEach((a) => print(a.el, a.w, a.h, 0.1, 1, a.y));
   }
 
   // the phone took the graphics memory back: draw everything again
@@ -1135,38 +1219,26 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     if (due.length) {
       const { el, w, h } = due[0];
       const l = summon(el);
+      const turning = l.drag !== l.dragTo;
       l.drag += (l.dragTo - l.drag) * (1 - Math.exp(-dt * 14));
       if (Math.abs(l.dragTo - l.drag) <= 0.001) l.drag = l.dragTo;
-      const p = printSet(el, w, h);
+      const p = printSet(el, w, h, turning);
       drew = true;
       again = due.length > 1 || p.round !== round || l.drag !== l.dragTo;
     }
 
     // the menu solids and Metatron keep turning from half a screen away, so
-    // they are already there when they scroll in, and wait for nothing else;
-    // while the page moves they take turns, to keep each frame light
-    odd = !odd;
+    // they are already there when they scroll in, and wait for nothing else
+    const near = (r: DOMRect) => r.bottom > -H / 2 && r.top < H * 1.5;
     const marks = [...document.querySelectorAll<HTMLElement>("[data-solid]")].filter((el) => el.offsetWidth > 1);
-    if (marks.length && !flight) {
-      const top = marks[0].getBoundingClientRect().top;
-      const bottom = marks[marks.length - 1].getBoundingClientRect().bottom;
-      const seen = bottom > -H / 2 && top < H * 1.5;
-      if (!prints.has(marks[0]) || (seen && (!scrolling || odd))) {
-        printSolids(marks, dt);
-        drew = true;
-      }
-      if (seen && !reduced) again = true;
+    if (marks.length && !flight && near(marks[0].getBoundingClientRect())) {
+      wireSolids(marks, dt);
+      if (!reduced) again = true;
     }
-
     const stage = document.querySelector<HTMLElement>("#top [data-set]");
-    if (stage && stage.offsetWidth > 1 && !flight) {
-      const r = stage.getBoundingClientRect();
-      const seen = r.bottom > -H / 2 && r.top < H * 1.5;
-      if (!halo || !prints.has(halo) || (seen && (!scrolling || !odd))) {
-        printMetatron(stage, dt);
-        drew = true;
-      }
-      if (seen && !reduced) again = true;
+    if (stage && stage.offsetWidth > 1 && !flight && near(stage.getBoundingClientRect())) {
+      wireMetatron(stage, dt);
+      if (!reduced) again = true;
     }
 
     // the screen-wide canvas itself holds the dust, and the flight between
@@ -1324,6 +1396,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
         dropImage(p);
         p.c.remove();
       });
+      wires.forEach((c) => c.remove());
       halo?.remove();
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
