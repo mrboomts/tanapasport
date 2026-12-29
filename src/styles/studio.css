@@ -648,3 +648,7 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
 
 /* tablets: one column would stretch the profile photo across the whole screen */
 @media (min-width: 600px) and (max-width: 900px) { .s-about > :first-child img { max-width: 17rem; } }
+
+/* touch: a set drawn once, scrolling as part of the page (see scene.ts) */
+[data-solid] { position: relative; }
+.s-print { position: absolute; width: 120%; height: 120%; z-index: 1; pointer-events: none; }

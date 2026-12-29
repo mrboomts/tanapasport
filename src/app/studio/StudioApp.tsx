@@ -143,6 +143,7 @@ export function StudioApp() {
         scene.current = createStudio(canvas.current, {
           reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
           lite: matchMedia("(max-width: 767px), (pointer: coarse)").matches,
+          still: matchMedia("(pointer: coarse)").matches,
         });
         setHas3d(true);
       })

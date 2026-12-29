@@ -15,6 +15,11 @@ import { SET_ART } from "./setArt";
  * behind the props that take on the colour of whichever set is nearest
  * the middle of the screen; dust hangs in them. With reduced motion the
  * dust and the sway go, and frames are drawn only when something changes.
+ *
+ * Touch screens get `still`. iOS moves the page before any script hears of
+ * it, so props chasing the scroll always shake. There each set is drawn
+ * once, onto a canvas that sits in its own mark and scrolls as part of the
+ * page; it is drawn again only while a finger turns it.
  */
 
 export type StudioScene = {
@@ -62,8 +67,8 @@ const ease = (t: number) => 1 - Math.pow(1 - clamp(t), 3);
 /** the part of 0..1 that falls between a and b, eased */
 const part = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 
-export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite: boolean }): StudioScene {
-  const { reduced, lite } = opts;
+export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean; lite: boolean; still: boolean }): StudioScene {
+  const { reduced, lite, still } = opts;
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -71,7 +76,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     // Safari may show an emptied buffer on any frame we don't draw; keep it
     preserveDrawingBuffer: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite && !(still && window.innerWidth < 600) ? 1.5 : 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -130,7 +135,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       }
       waiting.get(tex)?.forEach((f) => f());
       waiting.delete(tex);
-      invalidate();
+      artLanded();
     });
     waiting.set(t, []);
     t.colorSpace = THREE.SRGBColorSpace;
@@ -631,7 +636,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
         const a = img.width / img.height;
         h = Math.min(3.6, 5 / a);
         board.add(block(h * a, h, 0.3, 0.16, img.src, "#ffffff"));
-        invalidate();
+        artLanded();
       };
       img.src = el.dataset.src!;
       return {
@@ -682,7 +687,8 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   const dustMat = new THREE.PointsMaterial({
     map: new THREE.CanvasTexture(dot), size: 0.13, transparent: true, opacity: 0.75, depthWrite: false,
   });
-  scene.add(new THREE.Points(dustGeo, dustMat));
+  const dust = new THREE.Points(dustGeo, dustMat);
+  scene.add(dust);
   let lastScroll = window.scrollY;
 
   /* ---------- geometry: the menu solids, and Metatron behind the hero ---------- */
@@ -797,6 +803,10 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       s.dots.size = 0.14 + s.hot * 0.08;
     });
 
+    flyOn(dt, tint);
+  }
+
+  function flyOn(dt: number, tint: THREE.Color) {
     if (!flight) return;
     const f = flight;
     f.t += dt;
@@ -893,10 +903,207 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     }
   }
 
+  // a little inside the mark: perspective swells the near edge
+  // the opening set leaves Metatron room; the six rooms sit 10% smaller,
+  // and 10% again on a tablet held upright
+  const fitOf = (el: HTMLElement) =>
+    el.closest("#top") ? 0.72 : el.closest(".s-rooms") ? (H > W && W >= 600 && W <= 900 ? 0.73 : 0.81) : 0.9;
+
+  /* ---------- touch: drawn once, then part of the page ---------- */
+  type Print = { c: HTMLCanvasElement; w: number; h: number; round: number };
+  const prints = new Map<HTMLElement, Print>();
+  const BLEED = 0.1; // room round a mark for what leans out of it
+  let round = 0; // goes up when every print is out of date
+  let artTimer = 0;
+  let scrolledAt = -1e4;
+  let wake = 0;
+  let spin = 0;
+
+  /** Images land one by one; wait for a lull, then redraw once. */
+  function artLanded() {
+    if (!still) return invalidate();
+    clearTimeout(artTimer);
+    artTimer = window.setTimeout(() => {
+      round++;
+      invalidate();
+    }, 120);
+  }
+
+  /** Copy the middle of what was just drawn onto `el`'s own canvas. */
+  function print(el: HTMLElement, w: number, h: number, bleed: number, k: number, y = H / 2) {
+    let p = prints.get(el);
+    if (!p) {
+      const c = document.createElement("canvas");
+      c.className = "s-print";
+      el.append(c);
+      prints.set(el, (p = { c, w: 0, h: 0, round: -1 }));
+    }
+    const pr = renderer.getPixelRatio();
+    const bw = w * (1 + bleed * 2) * k * pr;
+    const bh = h * (1 + bleed * 2) * k * pr;
+    const cw = Math.round(bw);
+    const ch = Math.round(bh);
+    if (p.c.width !== cw || p.c.height !== ch) {
+      p.c.width = cw;
+      p.c.height = ch;
+      p.c.style.inset = `${-bleed * 100}%`;
+    }
+    const g = p.c.getContext("2d")!;
+    g.clearRect(0, 0, cw, ch);
+    g.drawImage(canvas, (W * pr - bw) / 2, y * pr - bh / 2, bw, bh, 0, 0, cw, ch);
+    p.w = w;
+    p.h = h;
+    p.round = round;
+  }
+
+  function hideAll() {
+    live.forEach((l) => (l.turn.visible = false));
+    solids.forEach((s) => (s.g.visible = false));
+    metatron.visible = dust.visible = burst.visible = false;
+  }
+
+  function printSet(el: HTMLElement, w: number, h: number) {
+    const l = summon(el);
+    hideAll();
+    const unit = (HALF_H * 2) / H;
+    const k = Math.min(1, W / (w * (1 + BLEED * 2)), H / (h * (1 + BLEED * 2)));
+    const s = Math.min(w / l.prop.w, h / l.prop.h) * fitOf(el) * unit * k;
+    l.turn.visible = true;
+    l.turn.position.set(0, -l.prop.h * (l.prop.base ?? 0.34) * s, 0);
+    l.turn.scale.setScalar(s);
+    l.turn.rotation.set(PITCH, l.prop.yaw + l.drag, 0);
+    l.prop.pose(1);
+    lightNow.set(l.prop.glow);
+    back.color.copy(lightNow);
+    side.color.copy(lightNow);
+    if (el.closest("#top")) {
+      metatron.visible = true;
+      metatron.position.set(0, 0, -8);
+      metatron.scale.setScalar(Math.min(w * 0.46, h * 0.52) * unit * k * (1 + 8 / DIST));
+      metatron.rotation.set(0.35, 0.3, 0);
+      metLine.color.copy(lightNow);
+      metDot.color.copy(lightNow);
+      metLine.opacity = 0.26;
+      metDot.opacity = 0.5;
+    }
+    renderer.render(scene, camera);
+    print(el, w, h, BLEED, k);
+  }
+
+  /** The five menu solids share one drawing, laid out in a row. */
+  function printSolids(els: HTMLElement[], dt: number) {
+    hideAll();
+    const unit = (HALF_H * 2) / H;
+    lightNow.set("#e9c877");
+    const tint = lightNow.clone().lerp(new THREE.Color("#fff"), 0.45);
+    spin += reduced ? 0 : dt;
+    const at = els.map((el) => {
+      const i = Number(el.dataset.solid);
+      const w = el.offsetWidth;
+      const y = H * (0.1 + i * 0.2);
+      const s = solids[i];
+      s.g.visible = true;
+      s.g.position.set(0, (H / 2 - y) * unit, 0);
+      s.g.scale.setScalar((w / 2) * unit * 0.88);
+      s.g.rotation.set(0.45 + i * 0.13 + spin * 0.1, i * 1.1 + spin * 0.35, 0);
+      s.edges.color.copy(tint);
+      s.dots.color.copy(tint);
+      s.edges.opacity = 0.62;
+      s.dots.opacity = 0.75;
+      s.dots.size = 0.14;
+      return { el, w, h: el.offsetHeight, y };
+    });
+    renderer.render(scene, camera);
+    at.forEach((a) => print(a.el, a.w, a.h, 0.1, 1, a.y));
+  }
+
+  function stillFrame(now: number) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    const scrolling = now - scrolledAt < 160;
+    let again = false;
+    let drew = false;
+    prints.forEach((_, el) => {
+      if (!el.isConnected) prints.delete(el);
+    });
+
+    // one set a frame, nearest first; while the page moves only what is
+    // about to be seen and has never been drawn
+    const due: { el: HTMLElement; w: number; h: number; far: number }[] = [];
+    document.querySelectorAll<HTMLElement>("[data-set]").forEach((el) => {
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      if (w < 2 || h < 2) return;
+      const p = prints.get(el);
+      const l = live.get(idOf(el));
+      const turning = !!l && Math.abs(l.dragTo - l.drag) > 0.001;
+      if (p && !turning && p.round === round && Math.abs(p.w - w) < 2 && Math.abs(p.h - h) < 2) return;
+      const r = el.getBoundingClientRect();
+      const far = Math.max(0, r.top - H, -r.bottom);
+      if (scrolling && !turning && (p || far > H * 0.5)) return;
+      due.push({ el, w, h, far: turning ? -1 : far });
+    });
+    due.sort((a, b) => a.far - b.far);
+    if (due.length) {
+      const { el, w, h } = due[0];
+      const l = summon(el);
+      l.drag += (l.dragTo - l.drag) * (1 - Math.exp(-dt * 14));
+      if (Math.abs(l.dragTo - l.drag) <= 0.001) l.drag = l.dragTo;
+      printSet(el, w, h);
+      drew = true;
+      again = due.length > 1 || l.drag !== l.dragTo;
+    }
+
+    // the menu solids turn while they are on screen and the page is at rest
+    const marks = [...document.querySelectorAll<HTMLElement>("[data-solid]")].filter((el) => el.offsetWidth > 1);
+    if (marks.length && !flight) {
+      const top = marks[0].getBoundingClientRect().top;
+      const bottom = marks[marks.length - 1].getBoundingClientRect().bottom;
+      const seen = bottom > 0 && top < H;
+      if (!prints.has(marks[0]) || (seen && !scrolling && !due.length)) {
+        printSolids(marks, dt);
+        drew = true;
+      }
+      if (seen && !scrolling && !reduced) again = true;
+    }
+
+    // the screen-wide canvas itself holds the dust, and the flight between
+    // sections; the page never shows the drawings made on it above
+    if (drew || flight || stillDust) {
+      stillDust = false;
+      hideAll();
+      dust.visible = true;
+      lightNow.set("#e9c877");
+      dustMat.color.copy(lightNow).lerp(new THREE.Color("#fff"), 0.35);
+      if (flight) {
+        burst.visible = flight.broke;
+        flyOn(dt, lightNow.clone().lerp(new THREE.Color("#fff"), 0.45));
+        again = true;
+      }
+      renderer.render(scene, camera);
+    }
+    if (again && !raf) raf = requestAnimationFrame(frame);
+  }
+  let stillDust = true;
+
+  const onScroll = () => {
+    if (still) {
+      scrolledAt = performance.now();
+      clearTimeout(wake);
+      wake = window.setTimeout(invalidate, 180);
+    }
+    invalidate();
+  };
+
   function frame(now: number) {
     raf = 0;
     // every frame is drawn, on phones too: skipping any made iPads flicker
-    if (stale) fitCanvas();
+    if (stale) {
+      fitCanvas();
+      round++;
+      stillDust = true;
+    }
+    if (still) return stillFrame(now);
     // generous cap: on a slow device the props must still arrive on time
     const dt = Math.min(0.3, Math.max(0.001, (now - last) / 1000));
     last = now;
@@ -912,10 +1119,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       const l = summon(el);
       shown.add(l);
 
-      // a little inside the mark: perspective swells the near edge
-      // the opening set leaves Metatron room; the six rooms sit 10% smaller,
-      // and 10% again on a tablet held upright
-      const fit = el.closest("#top") ? 0.72 : el.closest(".s-rooms") ? (H > W && W >= 600 && W <= 900 ? 0.73 : 0.81) : 0.9;
+      const fit = fitOf(el);
       const s = Math.min(r.width / l.prop.w, r.height / l.prop.h) * fit * unit;
       const cy = r.top + r.height / 2;
       l.turn.position.set((r.left + r.width / 2 - W / 2) * unit, (H / 2 - cy) * unit - l.prop.h * (l.prop.base ?? 0.34) * s, 0);
@@ -980,7 +1184,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
 
   window.addEventListener("wheel", hurry, { passive: true });
   document.addEventListener("pointerover", invalidate);
-  window.addEventListener("scroll", invalidate, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("pointerdown", onDown);
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
@@ -1009,7 +1213,10 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       bodyRo.disconnect();
       window.removeEventListener("wheel", hurry);
       document.removeEventListener("pointerover", invalidate);
-      window.removeEventListener("scroll", invalidate);
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(artTimer);
+      clearTimeout(wake);
+      prints.forEach((p) => p.c.remove());
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
