@@ -976,18 +976,35 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     lightNow.set(l.prop.glow);
     back.color.copy(lightNow);
     side.color.copy(lightNow);
-    if (el.closest("#top")) {
-      metatron.visible = true;
-      metatron.position.set(0, 0, -8);
-      metatron.scale.setScalar(Math.min(w * 0.46, h * 0.52) * unit * k * (1 + 8 / DIST));
-      metatron.rotation.set(0.35, 0.3, 0);
-      metLine.color.copy(lightNow);
-      metDot.color.copy(lightNow);
-      metLine.opacity = 0.26;
-      metDot.opacity = 0.5;
-    }
     renderer.render(scene, camera);
     print(el, w, h, BLEED, k);
+  }
+
+  /** Metatron has a layer of its own behind the opening set, so it can turn. */
+  let halo: HTMLElement | null = null;
+  function printMetatron(stage: HTMLElement, dt: number) {
+    if (!halo) {
+      halo = document.createElement("span");
+      halo.className = "s-halo";
+    }
+    if (halo.parentElement !== stage) stage.prepend(halo);
+    hideAll();
+    const w = stage.offsetWidth;
+    const h = stage.offsetHeight;
+    const unit = (HALF_H * 2) / H;
+    const k = Math.min(1, W / (w * (1 + BLEED * 2)), H / (h * (1 + BLEED * 2)));
+    lightNow.set("#e9c877");
+    metatron.visible = true;
+    metatron.position.set(0, 0, -8);
+    metatron.scale.setScalar(Math.min(w * 0.46, h * 0.52) * unit * k * (1 + 8 / DIST));
+    metatron.rotation.x = 0.35;
+    metatron.rotation.y += reduced ? 0 : dt * 0.12;
+    metLine.color.copy(lightNow);
+    metDot.color.copy(lightNow);
+    metLine.opacity = 0.26;
+    metDot.opacity = 0.5;
+    renderer.render(scene, camera);
+    print(halo, w, h, BLEED, k);
   }
 
   /** The five menu solids share one drawing, laid out in a row. */
@@ -1062,6 +1079,18 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       const seen = bottom > 0 && top < H;
       if (!prints.has(marks[0]) || (seen && !scrolling && !due.length)) {
         printSolids(marks, dt);
+        drew = true;
+      }
+      if (seen && !scrolling && !reduced) again = true;
+    }
+
+    // Metatron, by the same rule
+    const stage = document.querySelector<HTMLElement>("#top [data-set]");
+    if (stage && stage.offsetWidth > 1 && !flight) {
+      const r = stage.getBoundingClientRect();
+      const seen = r.bottom > 0 && r.top < H;
+      if (!halo || !prints.has(halo) || (seen && !scrolling && !due.length)) {
+        printMetatron(stage, dt);
         drew = true;
       }
       if (seen && !scrolling && !reduced) again = true;
@@ -1217,6 +1246,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       clearTimeout(artTimer);
       clearTimeout(wake);
       prints.forEach((p) => p.c.remove());
+      halo?.remove();
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
