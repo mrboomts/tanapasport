@@ -910,7 +910,17 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     el.closest("#top") ? 0.72 : el.closest(".s-rooms") ? (H > W && W >= 600 && W <= 900 ? 0.73 : 0.81) : 0.9;
 
   /* ---------- touch: drawn once, then part of the page ---------- */
-  type Print = { c: HTMLCanvasElement; w: number; h: number; round: number };
+  type Print = {
+    c: HTMLCanvasElement;
+    w: number;
+    h: number;
+    round: number;
+    /** the finished picture, which takes the canvas's place */
+    img?: HTMLImageElement;
+    /** counts drawings, so a picture of an older one is thrown away */
+    v: number;
+    tries: number;
+  };
   const prints = new Map<HTMLElement, Print>();
   const BLEED = 0.1; // room round a mark for what leans out of it
   let round = 0; // goes up when every print is out of date
@@ -935,9 +945,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     if (!p) {
       const c = document.createElement("canvas");
       c.className = "s-print";
-      el.append(c);
-      prints.set(el, (p = { c, w: 0, h: 0, round: -1 }));
+      prints.set(el, (p = { c, w: 0, h: 0, round: -1, v: 0, tries: 0 }));
     }
+    p.v++;
     const pr = renderer.getPixelRatio();
     const bw = w * (1 + bleed * 2) * k * pr;
     const bh = h * (1 + bleed * 2) * k * pr;
@@ -951,9 +961,56 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     const g = p.c.getContext("2d")!;
     g.clearRect(0, 0, cw, ch);
     g.drawImage(canvas, (W * pr - bw) / 2, y * pr - bh / 2, bw, bh, 0, 0, cw, ch);
+    if (!p.c.isConnected) el.append(p.c);
+    dropImage(p);
     p.w = w;
     p.h = h;
     p.round = round;
+    return p;
+  }
+
+  function dropImage(p: Print) {
+    if (!p.img) return;
+    p.img.remove();
+    URL.revokeObjectURL(p.img.src);
+    p.img = undefined;
+  }
+
+  const probe = document.createElement("canvas");
+  probe.width = probe.height = 24;
+  const probeCtx = probe.getContext("2d", { willReadFrequently: true })!;
+  function isBlank(c: HTMLCanvasElement) {
+    probeCtx.clearRect(0, 0, 24, 24);
+    probeCtx.drawImage(c, 0, 0, 24, 24);
+    const d = probeCtx.getImageData(0, 0, 24, 24).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return false;
+    return true;
+  }
+
+  /**
+   * iOS throws away canvases that are off screen, and a set drawn once would
+   * come back empty until touched. A picture survives, so it becomes one.
+   */
+  function keep(p: Print) {
+    if (isBlank(p.c)) {
+      if (p.tries++ < 20) p.round = -1; // draw it again
+      return;
+    }
+    p.tries = 0;
+    const v = p.v;
+    p.c.toBlob(async (blob) => {
+      if (!blob || dead || p.v !== v) return;
+      const img = new Image();
+      img.className = "s-print";
+      img.alt = "";
+      img.style.inset = p.c.style.inset;
+      img.src = URL.createObjectURL(blob);
+      await img.decode().catch(() => {});
+      if (dead || p.v !== v || !p.c.parentElement) return URL.revokeObjectURL(img.src);
+      p.c.replaceWith(img);
+      p.img = img;
+      p.c.width = p.c.height = 0; // hand the memory back
+    });
   }
 
   function hideAll() {
@@ -977,7 +1034,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     back.color.copy(lightNow);
     side.color.copy(lightNow);
     renderer.render(scene, camera);
-    print(el, w, h, BLEED, k);
+    const p = print(el, w, h, BLEED, k);
+    if (l.drag === l.dragTo) keep(p);
+    return p;
   }
 
   /** Metatron has a layer of its own behind the opening set, so it can turn. */
@@ -1034,14 +1093,25 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     at.forEach((a) => print(a.el, a.w, a.h, 0.1, 1, a.y));
   }
 
+  // the phone took the graphics memory back: draw everything again
+  const onRestored = () => {
+    if (!still) return;
+    round++;
+    stillDust = true;
+    invalidate();
+  };
+
   function stillFrame(now: number) {
+    if (renderer.getContext().isContextLost()) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     const scrolling = now - scrolledAt < 160;
     let again = false;
     let drew = false;
-    prints.forEach((_, el) => {
-      if (!el.isConnected) prints.delete(el);
+    prints.forEach((p, el) => {
+      if (el.isConnected) return;
+      dropImage(p);
+      prints.delete(el);
     });
 
     // one set a frame, nearest first; while the page moves only what is
@@ -1066,9 +1136,9 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       const l = summon(el);
       l.drag += (l.dragTo - l.drag) * (1 - Math.exp(-dt * 14));
       if (Math.abs(l.dragTo - l.drag) <= 0.001) l.drag = l.dragTo;
-      printSet(el, w, h);
+      const p = printSet(el, w, h);
       drew = true;
-      again = due.length > 1 || l.drag !== l.dragTo;
+      again = due.length > 1 || p.round !== round || l.drag !== l.dragTo;
     }
 
     // the menu solids turn while they are on screen and the page is at rest
@@ -1218,6 +1288,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("webglcontextrestored", onRestored);
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   // fonts and images settling move the marks without a scroll or resize
@@ -1245,7 +1316,11 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       window.removeEventListener("scroll", onScroll);
       clearTimeout(artTimer);
       clearTimeout(wake);
-      prints.forEach((p) => p.c.remove());
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      prints.forEach((p) => {
+        dropImage(p);
+        p.c.remove();
+      });
       halo?.remove();
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);

@@ -652,4 +652,5 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
 /* touch: a set drawn once, scrolling as part of the page (see scene.ts) */
 [data-solid] { position: relative; }
 .s-halo { position: absolute; inset: 0; pointer-events: none; }
-.s-print { position: absolute; width: 120%; height: 120%; z-index: 1; pointer-events: none; }
+.s-print, .s-stage img.s-print { position: absolute; width: 120%; height: 120%; max-width: none; z-index: 1; object-fit: fill; pointer-events: none; }
+.s-root[data-3d="true"] .s-stage img.s-print { opacity: 1; }
