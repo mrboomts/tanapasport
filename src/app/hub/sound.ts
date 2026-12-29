@@ -369,18 +369,9 @@ export const sound = {
     on.sfx = readPref("sfx");
     if (gestureBound) return;
     gestureBound = true;
-    // Building the hall takes a moment; on touch screens do it while the page
-    // rests, silent until a gesture, so the first tap does not stall
-    let first = true;
-    if (matchMedia("(pointer: coarse)").matches) {
-      window.setTimeout(() => {
-        if (anyOn()) ensure();
-      }, 2500);
-    }
     const wakeUp = () => {
       if (!anyOn()) return;
-      if (!ctx || first) {
-        first = false;
+      if (!ctx) {
         apply(3);
         return;
       }

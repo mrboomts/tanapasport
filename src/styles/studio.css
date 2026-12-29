@@ -648,14 +648,3 @@ h1, h2, h3, .s-hero .s-kicker, .s-alias, .s-shapes a, .s-nav-name, .s-proof dd, 
 
 /* tablets: one column would stretch the profile photo across the whole screen */
 @media (min-width: 600px) and (max-width: 900px) { .s-about > :first-child img { max-width: 17rem; } }
-
-/* touch: a set drawn once, scrolling as part of the page (see scene.ts) */
-[data-solid] { position: relative; }
-.s-halo { position: absolute; inset: 0; pointer-events: none; }
-.s-print, .s-stage img.s-print { position: absolute; width: 120%; height: 120%; max-width: none; z-index: 1; object-fit: fill; pointer-events: none; }
-.s-root[data-3d="true"] .s-stage img.s-print { opacity: 1; }
-
-/* loops rest while off screen (see StudioApp) */
-[data-idle="true"] * { animation-play-state: paused !important; }
-/* touch: blurring what slides under the bar costs every frame of a scroll */
-@media (pointer: coarse) { .s-nav { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(11 14 22 / 0.94); } }
