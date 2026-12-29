@@ -928,6 +928,7 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
   let scrolledAt = -1e4;
   let wake = 0;
   let spin = 0;
+  let odd = false;
 
   /** Images land one by one; wait for a lull, then redraw once. */
   function artLanded() {
@@ -1141,29 +1142,31 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
       again = due.length > 1 || p.round !== round || l.drag !== l.dragTo;
     }
 
-    // the menu solids turn while they are on screen and the page is at rest
+    // the menu solids and Metatron keep turning from half a screen away, so
+    // they are already there when they scroll in, and wait for nothing else;
+    // while the page moves they take turns, to keep each frame light
+    odd = !odd;
     const marks = [...document.querySelectorAll<HTMLElement>("[data-solid]")].filter((el) => el.offsetWidth > 1);
     if (marks.length && !flight) {
       const top = marks[0].getBoundingClientRect().top;
       const bottom = marks[marks.length - 1].getBoundingClientRect().bottom;
-      const seen = bottom > 0 && top < H;
-      if (!prints.has(marks[0]) || (seen && !scrolling && !due.length)) {
+      const seen = bottom > -H / 2 && top < H * 1.5;
+      if (!prints.has(marks[0]) || (seen && (!scrolling || odd))) {
         printSolids(marks, dt);
         drew = true;
       }
-      if (seen && !scrolling && !reduced) again = true;
+      if (seen && !reduced) again = true;
     }
 
-    // Metatron, by the same rule
     const stage = document.querySelector<HTMLElement>("#top [data-set]");
     if (stage && stage.offsetWidth > 1 && !flight) {
       const r = stage.getBoundingClientRect();
-      const seen = r.bottom > 0 && r.top < H;
-      if (!halo || !prints.has(halo) || (seen && !scrolling && !due.length)) {
+      const seen = r.bottom > -H / 2 && r.top < H * 1.5;
+      if (!halo || !prints.has(halo) || (seen && (!scrolling || !odd))) {
         printMetatron(stage, dt);
         drew = true;
       }
-      if (seen && !scrolling && !reduced) again = true;
+      if (seen && !reduced) again = true;
     }
 
     // the screen-wide canvas itself holds the dust, and the flight between
