@@ -1244,6 +1244,13 @@ export function createStudio(canvas: HTMLCanvasElement, opts: { reduced: boolean
     // the screen-wide canvas itself holds the dust, and the flight between
     // sections; the page never shows the drawings made on it above
     if (drew || flight || stillDust) {
+      if (stillDust) {
+        // draw a solid and its dust once, unseen, or the first tap on the
+        // menu would stall while the phone prepares them
+        solids.forEach((s) => (s.g.visible = true));
+        burst.visible = true;
+        renderer.render(scene, camera);
+      }
       stillDust = false;
       hideAll();
       dust.visible = true;

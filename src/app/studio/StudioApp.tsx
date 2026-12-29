@@ -168,6 +168,19 @@ export function StudioApp() {
     return () => io.disconnect();
   }, []);
 
+  // looping animations rest while they are off screen: the walking figure
+  // alone made the browser lay the whole page out again on every frame
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (seen) => seen.forEach((e) => ((e.target as HTMLElement).dataset.idle = String(!e.isIntersecting))),
+      { rootMargin: "80px 0px" },
+    );
+    document
+      .querySelectorAll(".s-ticker, .g-journey, .g-mac-screen, .g-win-view, .g-phone-screen")
+      .forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [entry]);
+
   useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
